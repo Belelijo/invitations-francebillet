@@ -908,7 +908,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-06c";
+const APP_VERSION = "2026-12-06d";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -1052,7 +1052,7 @@ async function loadViaScript(){
   const j = await callScript({ action:"sheet", maxTabs: String(cfg.maxTabs||0) });
   if(j.error) throw new Error("Script Google : "+j.error);
   if(!GAS && j.role){
-    if(getToken() && j.role === "consultation"){ clearSession(); toast("Votre session a expiré : reconnectez-vous pour réserver.", 5000); }
+    if(getToken() && j.role === "consultation"){ clearSession(); try{ forgetAccountData(); syncRefreshUI(); }catch(e){} toast("Votre session a expiré : reconnectez-vous pour réserver.", 5000); }
     if(j.role !== ROLE) setRole(j.role); else applyRoleUI();
   }
   // identifiant du fichier : transmis par le service aux seuls collaborateurs et administrateurs connectés
@@ -2225,10 +2225,12 @@ document.querySelectorAll(".filters").forEach(el=>{
   });
   $("#aLogout").onclick = async ()=>{
     const tok = getToken();
-    clearSession(); dlg.close(); clearGroups(); resaEdit = ""; FILE_ID = ""; LS.del("fichier");
-    FAV.resa = {}; favWrite();                      // les réservations confirmées restent dans le compte
+    dlg.close();
+    if(SYNC.dirty){ clearTimeout(syncTimer); await syncPush(); }   // dernières modifications : dans le compte avant de partir
+    clearSession(); FILE_ID = ""; LS.del("fichier");
+    forgetAccountData();                            // favoris et agenda restent dans le compte, pas sur l'appareil
     setRole("consultation");
-    SYNC.maj = 0; SYNC.dirty = false; syncStore(); renderSyncBox();
+    syncRefreshUI();
     toast("Vous êtes déconnecté.");
     try{ if(tok) await postScript({ action:"logout", jeton: tok }); }catch(e){}
     load({ silent:true });
@@ -2606,6 +2608,13 @@ function mergeDocs(a, b){                                 // union : rien n'est 
   return { shows:[...new Set([...(b.shows||[]), ...(a.shows||[])])], dates:[...new Set([...(b.dates||[]), ...(a.dates||[])])],
            resa: Object.assign({}, b.resa || {}, a.resa || {}) };
 }
+// Fin de session : l'appareil ne garde ni favoris, ni agenda, ni groupes du compte (ils restent dans le compte)
+function forgetAccountData(){
+  clearTimeout(syncTimer);
+  FAV.shows = new Set(); FAV.dates = new Set(); FAV.resa = {}; favWrite();
+  clearGroups(); resaEdit = "";
+  SYNC.maj = 0; SYNC.dirty = false; SYNC.last = 0; SYNC.err = ""; syncStore();
+}
 function syncRefreshUI(){ updateAgendaBadge(); if(state.shows.length) render(); if($("#agendaDlg").open) renderAgenda(); refreshPanelBooking(); renderSyncBox(); }
 let syncTimer = null;
 function syncSchedule(){
@@ -2656,6 +2665,8 @@ function renderSyncBox(){
 }
 (function initSync(){
   window.__syncReady = true;
+  // appareil déconnecté qui garde les favoris d'un compte (session fermée avant cette version) : on repart à vide
+  if(syncMode() === "local" && SYNC.last){ forgetAccountData(); updateAgendaBadge(); }
   LS.del("agendasAmis");                                   // anciens agendas reçus par lien
   $("#agendaDlg").addEventListener("click", e=>{
     if(e.target.closest("#syncLogin")){ $("#agendaDlg").close(); $("#loginBtn").click(); }
