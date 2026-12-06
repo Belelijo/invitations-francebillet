@@ -109,8 +109,20 @@ a{color:inherit}
 .login-btn:hover{background:var(--surface-2)}
 .login-btn.on{border-color:var(--accent);color:var(--accent)}
 .login-btn span{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#accountsField{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
-#accountsField > label{font-size:16px}
+/* Réglages : blocs repliables (Comptes, Groupes, Configuration, Diagnostic) */
+.s-block{background:var(--bg);border:1px solid var(--line);border-radius:16px;margin:0 0 12px;padding:0 14px}
+.s-block[hidden]{display:none}
+.s-block > summary{display:flex;align-items:center;gap:10px;padding:13px 0;font:700 17px/1.2 var(--font-display);cursor:pointer;list-style:none;user-select:none}
+.s-block > summary::-webkit-details-marker{display:none}
+.s-block > summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2.4px solid var(--ink-2);border-bottom:2.4px solid var(--ink-2);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+.s-block[open] > summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.s-block[open] > summary{border-bottom:1px solid var(--line);margin-bottom:14px}
+.s-block > summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+.s-block .s-note{color:var(--ink-2);font-size:13.5px;margin:0 0 14px}
+.s-block .status-line{margin:0 0 14px}
+.s-block .field input[type=text],.s-block .field input[type=number],.s-block .field input[type=password],.s-block .acc-row,.s-block .grp-row{background:var(--surface)}
+.s-block > :last-child{margin-bottom:14px}
+.s-block > summary:last-child{margin-bottom:0}
 .acc-row .btn[disabled]{opacity:.4;cursor:not-allowed}
 .acc-list{display:grid;gap:8px;margin:6px 0 10px}
 .acc-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
@@ -129,8 +141,6 @@ a{color:inherit}
 .acc-msg.err{color:var(--accent)} .acc-msg.ok{color:var(--ok)}
 .acc-empty{color:var(--ink-2);font-size:13.5px;margin:0}
 /* Groupes (réglages) et cases à cocher de personnes */
-#groupsField{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
-#groupsField > label{font-size:16px}
 .grp-list{display:grid;gap:8px;margin:6px 0 10px}
 .grp-row{display:grid;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .grp-top,.grp-add{display:flex;gap:8px;align-items:center}
@@ -447,6 +457,11 @@ dialog.agenda-dlg::backdrop{background:rgba(12,10,20,.55);backdrop-filter:blur(4
 .cal-ev i{font-style:normal;opacity:.75}
 .cal-ev.mine{background:var(--gold-bg);color:var(--gold-ink)}
 .cal-ev.both{background:var(--ok);color:#fff}
+.cal-ev.resa{background:var(--ink);color:var(--surface)}
+.lg.resa::before{background:var(--ink)}
+.ag-reserved{background:var(--ok-soft);border:1px solid var(--ok);border-radius:16px;padding:2px 12px 6px;margin:0 0 6px}
+.ag-reserved .ag-month{color:var(--ok);margin-top:12px}
+.ag-reserved .ag-month small{font-weight:600;opacity:.8}
 .cal-ev.friend{background:var(--surface-2);color:var(--ink);outline:1px dashed var(--ink-2);outline-offset:-1px}
 .cal-more{font-size:11px;color:var(--ink-2)}
 .cal-ev.group{background:var(--ok-soft);color:var(--ok);outline:1px dashed var(--ok);outline-offset:-1px}
@@ -636,6 +651,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 .sheet-in{padding:26px;max-height:calc(100dvh - 40px);overflow-y:auto}
 .sheet-in h2{font:800 26px/1.1 var(--font-display);margin:0 0 6px}
 .sheet-in > p{color:var(--ink-2);margin:0 0 18px;font-size:15px}
+.sheet-in h2 + .s-block,.sheet-in h2 + [hidden] + .s-block,.sheet-in h2 + [hidden] + [hidden] + .s-block{margin-top:14px}
 .field{display:grid;gap:6px;margin-bottom:16px}
 .field label{font-weight:600;font-size:14.5px}
 .field small{color:var(--ink-2);font-size:13px}
@@ -815,7 +831,37 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 <dialog class="sheet" id="settings" aria-labelledby="sTitle">
   <form class="sheet-in" method="dialog" id="settingsForm" novalidate>
     <h2 id="sTitle">Réglages</h2>
-    <p>Source des données et options d’affichage. Les réglages sont enregistrés sur cet appareil.</p>
+    <details class="s-block" id="accountsField" hidden open>
+      <summary>Comptes</summary>
+      <div class="field">
+      <small>Ami : consultation, avec favoris et agenda synchronisés et partagés avec ses groupes. Collaborateur : en plus, réservation et fichier. Administrateur : tout, y compris ces réglages. Les mots de passe sont chiffrés : on peut les remplacer, pas les relire.</small>
+      <div class="acc-list" id="accList"><p class="acc-empty">Chargement…</p></div>
+      <div class="acc-add">
+        <input type="text" id="accNewLogin" placeholder="identifiant (ex. marie.dupont)" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Identifiant du nouveau compte">
+        <input type="text" id="accNewPass" placeholder="mot de passe (8 caractères min.)" autocomplete="new-password" spellcheck="false" aria-label="Mot de passe du nouveau compte">
+        <input type="text" id="accNewName" maxlength="40" placeholder="nom affiché (ex. Marie D.), facultatif" autocomplete="off" spellcheck="false" aria-label="Nom affiché du nouveau compte">
+        <select class="select" id="accNewRole" aria-label="Mode du nouveau compte"><option value="ami">Ami</option><option value="collaborateur">Collaborateur</option><option value="admin">Administrateur</option></select>
+        <button type="button" class="btn small" id="accAdd">Ajouter</button>
+      </div>
+      <div><button type="button" class="acc-link" id="accGen">Proposer un mot de passe</button></div>
+      <p class="acc-msg" id="accMsg" role="status"></p>
+      </div>
+    </details>
+    <details class="s-block" id="groupsField" hidden open>
+      <summary>Groupes</summary>
+      <div class="field">
+      <small>Les membres d’un groupe voient les favoris et l’agenda les uns des autres, et peuvent les comparer. Un compte peut appartenir à plusieurs groupes. Chaque changement est enregistré aussitôt.</small>
+      <div class="grp-list" id="grpList"><p class="acc-empty">Chargement…</p></div>
+      <div class="grp-add">
+        <input type="text" id="grpNewName" maxlength="40" placeholder="nom du nouveau groupe (ex. Famille)" autocomplete="off" aria-label="Nom du nouveau groupe">
+        <button type="button" class="btn small" id="grpAdd">Créer le groupe</button>
+      </div>
+      <p class="acc-msg" id="grpMsg" role="status"></p>
+      </div>
+    </details>
+    <details class="s-block" id="configBlock">
+      <summary>Configuration</summary>
+      <p class="s-note">Source des données et options d’affichage. Hors copyright, ces réglages sont enregistrés sur cet appareil.</p>
     <div class="field">
       <label for="sCopy">Copyright (bas de page)</label>
       <input type="text" id="sCopy" maxlength="200" placeholder="2026 France Billet. Tous droits réservés.">
@@ -852,43 +898,22 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       <small>Uniquement si vous n’utilisez pas le script Google. Laissez vide sinon.</small>
     </div>
     <div class="status-line" id="sourceLine"></div>
-    <div class="field" id="accountsField" hidden>
-      <label>Comptes</label>
-      <small>Ami : consultation, avec favoris et agenda synchronisés et partagés avec ses groupes. Collaborateur : en plus, réservation et fichier. Administrateur : tout, y compris ces réglages. Les mots de passe sont chiffrés : on peut les remplacer, pas les relire.</small>
-      <div class="acc-list" id="accList"><p class="acc-empty">Chargement…</p></div>
-      <div class="acc-add">
-        <input type="text" id="accNewLogin" placeholder="identifiant (ex. marie.dupont)" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Identifiant du nouveau compte">
-        <input type="text" id="accNewPass" placeholder="mot de passe (8 caractères min.)" autocomplete="new-password" spellcheck="false" aria-label="Mot de passe du nouveau compte">
-        <input type="text" id="accNewName" maxlength="40" placeholder="nom affiché (ex. Marie D.), facultatif" autocomplete="off" spellcheck="false" aria-label="Nom affiché du nouveau compte">
-        <select class="select" id="accNewRole" aria-label="Mode du nouveau compte"><option value="ami">Ami</option><option value="collaborateur">Collaborateur</option><option value="admin">Administrateur</option></select>
-        <button type="button" class="btn small" id="accAdd">Ajouter</button>
-      </div>
-      <div><button type="button" class="acc-link" id="accGen">Proposer un mot de passe</button></div>
-      <p class="acc-msg" id="accMsg" role="status"></p>
-    </div>
-    <div class="field" id="groupsField" hidden>
-      <label>Groupes</label>
-      <small>Les membres d’un groupe voient les favoris et l’agenda les uns des autres, et peuvent les comparer. Un compte peut appartenir à plusieurs groupes. Chaque changement est enregistré aussitôt.</small>
-      <div class="grp-list" id="grpList"><p class="acc-empty">Chargement…</p></div>
-      <div class="grp-add">
-        <input type="text" id="grpNewName" maxlength="40" placeholder="nom du nouveau groupe (ex. Famille)" autocomplete="off" aria-label="Nom du nouveau groupe">
-        <button type="button" class="btn small" id="grpAdd">Créer le groupe</button>
-      </div>
-      <p class="acc-msg" id="grpMsg" role="status"></p>
-    </div>
+    </details>
+    <details class="s-block" id="diagBlock">
+      <summary>Diagnostic</summary>
     <div class="field">
       <label>Diagnostic des affiches</label>
       <small>Vérifie chaque étape : recherche de la fiche, puis chargement de l’image.</small>
-      <input type="text" id="diagName" placeholder="Spectacle à tester (facultatif), ex. SANDRA COLOMBO : QUE FAIRE DES CONS ?" style="height:42px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:14px;width:100%">
+      <input type="text" id="diagName" placeholder="Spectacle à tester (facultatif), ex. SANDRA COLOMBO : QUE FAIRE DES CONS ?" style="height:42px;font-size:14px">
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost small" id="diagBtn">Lancer le diagnostic</button><button type="button" class="btn ghost small" id="diagCopy">Copier le résultat</button></div>
-      <pre id="diagOut" style="white-space:pre-wrap;font-size:12.5px;background:var(--bg);border-radius:10px;padding:10px;margin:6px 0 0;display:none;max-height:320px;overflow:auto"></pre>
+      <pre id="diagOut" style="white-space:pre-wrap;font-size:12.5px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0 0;display:none;max-height:320px;overflow:auto"></pre>
     </div>
-    <div class="sep"></div>
     <div class="field">
       <label>Spectacles à enrichir</label>
       <small>Copie la liste des spectacles à venir sans affiche ni fiche, pour compléter le catalogue.</small>
       <div><button type="button" class="btn ghost small" id="exportBtn">Copier la liste</button></div>
     </div>
+    </details>
     <div class="field" id="iosHint" hidden>
       <label>Installer sur iPhone</label>
       <small>Dans Safari, touchez Partager puis « Sur l’écran d’accueil ».</small>
@@ -908,7 +933,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-06d";
+const APP_VERSION = "2026-12-06e";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2024,6 +2049,8 @@ function openSettings(){
   accF.hidden = !(cfg.scriptUrl && !GAS && getToken());
   if(!accF.hidden){ accMsg(""); loadAccounts(); }
   $("#groupsField").hidden = accF.hidden;
+  // par défaut : Comptes et Groupes dépliés ; sans eux (pas de service de données), la Configuration l'est
+  accF.open = true; $("#groupsField").open = true; $("#configBlock").open = accF.hidden; $("#diagBlock").open = false;
   if(!accF.hidden){ grpMsg(""); loadGroupsAdmin(); }
   $("#sCopy").value = String(state.copyright != null ? state.copyright : (cfg.copyright || ""));
   // avec le service de données, la clé d'API et le relais ne servent plus : champs masqués
@@ -2700,7 +2727,7 @@ function agendaRow(e, opts){
   const seats = d.unknownSeats ? "" : `<span class="pill ${seatsClass(d.remaining)}">${esc(seatsText(d.remaining))}</span>`;
   const reserved = !opts.onlyFriend && isReserved(key);
   let actions = "";
-  if(opts.onlyFriend) actions = `<button type="button" class="btn small" data-ag-add="${esc(key)}">Ajouter</button>`;
+  if(opts.onlyFriend) actions = opts.noAdd ? "" : `<button type="button" class="btn small" data-ag-add="${esc(key)}">Ajouter</button>`;
   else {
     // réservation confirmée (case « Réservé ») : le bouton reste affiché, mais inactif
     actions = CAN_BOOK
@@ -2720,8 +2747,20 @@ function agendaRow(e, opts){
   </div>`;
 }
 function renderAgenda(){
-  const body = $("#agBody");
-  const mine = myEntries(), me = myLogin();
+  const body = $("#agBody"), me = myLogin();
+  /* Spectacles réservés : mes dates cochées « Réservé » et celles qu'un membre de mes groupes a réservées pour moi.
+     Elles ont leur propre section et sortent de mes dates choisies comme des comparaisons. */
+  const inv = invites(), allMine = myEntries();
+  const R = new Set(inv.keys()); allMine.forEach(e=>{ const k = dKey(e.s, e.d); if(isReserved(k)) R.add(k); });
+  const reserved = [];
+  if(R.size) state.shows.forEach(s=>s.upcoming.forEach((d,i)=>{ const k = dKey(s, d); if(R.has(k)) reserved.push({ s, d, i, own: FAV.dates.has(k) }); }));
+  reserved.sort((a,b)=>a.d.date - b.d.date);
+  agReservedShows = new Set(reserved.map(e=>e.s.id));
+  const mine = allMine.filter(e=>!R.has(dKey(e.s, e.d)));
+  // conflits : plusieurs de mes dates (choisies ou réservées) le même jour
+  const perDay = {}; mine.concat(reserved).forEach(e=>{ const k = dayKey(e.d.date); perDay[k] = (perDay[k] || 0) + 1; });
+  const reservedHTML = reserved.length ? `<section class="ag-reserved"><h3 class="ag-month">Spectacles réservés <small>(${reserved.length})</small></h3>` +
+    reserved.map(e=>agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, onlyFriend: !e.own, invitedOnly: !e.own, noAdd: true })).join("") + `</section>` : "";
   // comparaison : un groupe au complet, ou certains de ses membres
   const groups = myGroupsList();
   if(agState.group && !groups.some(g=>g.id === agState.group)){ agState.group = ""; agState.off = new Set(); }
@@ -2731,46 +2770,39 @@ function renderAgenda(){
   $("#agCompare").value = agState.group;
   const grp = groups.find(g=>g.id === agState.group) || null;
   const others = grp ? grp.membres.filter(m=>m.login !== me) : [];
-  const all = {}; others.forEach(m=>{ all[m.login] = { n: m.nom || m.login, dates: m.dates || [], shows: m.shows || [], t: m.maj || 0 }; });
+  const all = {}; others.forEach(m=>{ all[m.login] = { n: m.nom || m.login, dates: (m.dates || []).filter(k=>!R.has(k)), shows: m.shows || [], t: m.maj || 0 }; });
   const dn = displayNames(all);
   const box = $("#agMembers"); box.hidden = others.length < 2;
   box.innerHTML = others.length < 2 ? "" : others.map(m=>`<label class="mchip"><input type="checkbox" data-agm="${esc(m.login)}"${agState.off.has(m.login) ? "" : " checked"}>${esc(dn[m.login])}</label>`).join("");
   const fr = {}; Object.keys(all).forEach(id=>{ if(!agState.off.has(id)) fr[id] = all[id]; });
   const fids = Object.keys(fr);
-  const inv = invites();
   document.querySelectorAll("[data-agview]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.agview === agState.view)));
-  if(fids.length >= 2){ renderGroupAgenda(body, mine, fr, fids, grp, inv); return; }
+  if(fids.length >= 2){ renderGroupAgenda(body, mine, fr, fids, grp, inv, perDay, reserved, reservedHTML); return; }
   const friend = fids.length ? Object.assign({}, fr[fids[0]], { n: dn[fids[0]] }) : null;
   const theirs = friend ? friendEntries(friend) : [];
   const mineKeys = new Set(mine.map(e=>dKey(e.s, e.d)));
   const theirKeys = new Set(theirs.map(e=>dKey(e.s, e.d)));
-  // dates réservées pour moi par un membre de mes groupes, absentes de mon agenda
-  const invited = [];
-  if(inv.size) state.shows.forEach(s=>s.upcoming.forEach((d,i)=>{ const k = dKey(s, d); if(inv.has(k) && !mineKeys.has(k) && !theirKeys.has(k)) invited.push({ s, d, i }); }));
-  const invitedKeys = new Set(invited.map(e=>dKey(e.s, e.d)));
-  // conflits : plusieurs de mes dates le même jour
-  const perDay = {}; mine.forEach(e=>{ const k = dayKey(e.d.date); perDay[k] = (perDay[k] || 0) + 1; });
   let html = "";
   if(friend){
     const both = mine.filter(e=>theirKeys.has(dKey(e.s, e.d))).length;
     const fresh = friend.t ? `agenda modifié le ${esc(fmt.short.format(new Date(friend.t)))} à ${esc(fmt.time.format(new Date(friend.t)))}` : "agenda encore vide";
     html += `<p class="ag-summary">Comparaison avec <b>${esc(friend.n)}</b> (groupe « ${esc(grp.nom)} », ${fresh}) : <b>${plural(both, "date en commun", "dates en commun")}</b>, ${plural(theirs.filter(e=>!mineKeys.has(dKey(e.s,e.d))).length, "date proposée", "dates proposées")} par ${esc(friend.n)}${/\.$/.test(friend.n) ? "" : "."}</p>`;
   }
-  if(!mine.length && !theirs.length && !invited.length){
+  if(agState.view === "list") html += reservedHTML;
+  if(!mine.length && !theirs.length && !reserved.length){
     html += `<div class="ag-empty"><b>Votre agenda est vide.</b><p>Dans la fiche d’un spectacle, touchez ${CAL_PLUS} à côté d’une date pour l’ajouter ici. Le ${HEART} d’une carte met un spectacle en favori.</p></div>`;
   } else if(agState.view === "cal"){
-    html += calendarHTML(mine, theirs.concat(invited), mineKeys, theirKeys, perDay, friend, null, invitedKeys);
+    html += calendarHTML(mine, theirs, mineKeys, theirKeys, perDay, friend, null, reserved);
   } else {
-    // liste : mes dates, celles de la personne comparée qui ne sont pas dans mon agenda, et celles réservées pour moi
+    // liste : mes dates et celles de la personne comparée qui ne sont pas dans mon agenda (hors spectacles réservés)
     const rows = mine.map(e=>({ e, mine:true }))
       .concat(theirs.filter(e=>!mineKeys.has(dKey(e.s,e.d))).map(e=>({ e, mine:false })))
-      .concat(invited.map(e=>({ e, mine:false, invitedOnly:true })))
       .sort((a,b)=>a.e.d.date - b.e.d.date);
     let month = "";
-    rows.forEach(({ e, mine: isMine, invitedOnly })=>{
+    rows.forEach(({ e, mine: isMine })=>{
       const m = cap(fmt.monLong.format(e.d.date)) + " " + e.d.date.getFullYear();
       if(m !== month){ html += `<h3 class="ag-month">${esc(m)}</h3>`; month = m; }
-      const opts = { friendName: friend ? friend.n : "", invites: inv, invitedOnly: !!invitedOnly };
+      const opts = { friendName: friend ? friend.n : "", invites: inv };
       if(isMine){
         opts.conflict = perDay[dayKey(e.d.date)] > 1;
         if(friend){
@@ -2796,6 +2828,7 @@ function renderAgenda(){
 }
 /* ---------- Spectacles qui intéressent (favoris et dates des membres du groupe) ---------- */
 const upcomingShow = sid => state.shows.find(x=>x.id === sid && x.upcoming.length);
+let agReservedShows = new Set();            // spectacles déjà réservés (par moi ou pour moi) : hors des comparaisons
 function myDatesFor(sh){ return sh.upcoming.filter(d=>inAgenda(sh, d)); }
 function interestRow(sh, tags){
   const mineD = myDatesFor(sh);
@@ -2808,7 +2841,7 @@ function interestRow(sh, tags){
 function friendFavHTML(f, name){
   if(!f) return "";
   const dated = new Set(friendEntries(f).map(e=>e.s.id));
-  const list = (f.shows || []).filter(sid=>!dated.has(sid)).map(upcomingShow).filter(Boolean)
+  const list = (f.shows || []).filter(sid=>!dated.has(sid) && !agReservedShows.has(sid)).map(upcomingShow).filter(Boolean)
     .sort((a,b)=>(FAV.shows.has(b.id) - FAV.shows.has(a.id)) || a.display.title.localeCompare(b.display.title, "fr"));
   if(!list.length) return "";
   return `<h3 class="ag-month">Spectacles qui intéressent ${esc(name)}, sans date choisie</h3>` +
@@ -2817,7 +2850,7 @@ function friendFavHTML(f, name){
 // Vue à plusieurs : spectacles qui intéressent plusieurs personnes (favori ou date choisie)
 function sharedInterests(fr, dn){
   const map = new Map();
-  const add = (sid, who) => { if(!upcomingShow(sid)) return; if(!map.has(sid)) map.set(sid, { names:new Set(), me:false }); const g = map.get(sid); who === null ? g.me = true : g.names.add(who); };
+  const add = (sid, who) => { if(agReservedShows.has(sid) || !upcomingShow(sid)) return; if(!map.has(sid)) map.set(sid, { names:new Set(), me:false }); const g = map.get(sid); who === null ? g.me = true : g.names.add(who); };
   FAV.shows.forEach(sid=>add(sid, null));
   state.shows.forEach(sh=>{ if(agendaCountFor(sh)) add(sh.id, null); });
   Object.keys(fr).forEach(id=>{ (fr[id].shows || []).forEach(sid=>add(sid, dn[id])); friendEntries(fr[id]).forEach(e=>add(e.s.id, dn[id])); });
@@ -2840,9 +2873,8 @@ function groupEntries(mine, fr){
   return [...map.values()].map(g=>Object.assign(g, { count: g.people.length + (g.mine ? 1 : 0),
     who: g.people.join(", ") + (g.mine ? (g.people.length ? " + vous" : "vous") : "") }));
 }
-function renderGroupAgenda(body, mine, fr, fids, grp, inv){
+function renderGroupAgenda(body, mine, fr, fids, grp, inv, perDay, reserved, reservedHTML){
   const groups = groupEntries(mine, fr);
-  const perDay = {}; mine.forEach(e=>{ const k = dayKey(e.d.date); perDay[k] = (perDay[k] || 0) + 1; });
   const best = groups.filter(g=>g.count >= 2).sort((a,b)=>b.count - a.count || a.e.d.date - b.e.d.date);
   const dnG = displayNames(fr), names = fids.map(id=>dnG[id]);
   // « d’Alice, de Paul et de Léa » : élision devant une voyelle ou un h
@@ -2852,10 +2884,11 @@ function renderGroupAgenda(body, mine, fr, fids, grp, inv){
   let html = `<p class="ag-summary">Groupe « ${esc(grp.nom)} » : agendas ${who} superposés au vôtre. <b>${plural(best.length, "soirée réunit", "soirées réunissent")} au moins deux personnes</b>${envies.length ? `, et <b>${plural(envies.length, "spectacle intéresse", "spectacles intéressent")} plusieurs personnes</b>` : ""}.</p>`;
   const rowOf = (g, top) => agendaRow(g.e, { people: g.who, count: g.count, onlyFriend: !g.mine, top, noResa: top, invites: inv,
     conflict: g.mine && perDay[dayKey(g.e.d.date)] > 1, friendName: g.people[0] || "" });
-  if(!groups.length && !envies.length){
+  if(agState.view === "list") html += reservedHTML;
+  if(!groups.length && !envies.length && !reserved.length){
     html += `<div class="ag-empty"><b>Aucune date pour l’instant.</b><p>Ni vous ni les membres choisis n’avez de date à venir.</p></div>`;
-  } else if(agState.view === "cal" && groups.length){
-    html += calendarHTML(mine, [], new Set(), new Set(), perDay, null, groups);
+  } else if(agState.view === "cal" && (groups.length || reserved.length)){
+    html += calendarHTML(mine, [], new Set(), new Set(), perDay, null, groups, reserved);
   } else {
     if(best.length){
       html += `<h3 class="ag-month">Les soirées qui réunissent le plus de monde</h3>` + best.slice(0, 5).map(g=>rowOf(g, true)).join("");
@@ -2875,9 +2908,9 @@ function renderGroupAgenda(body, mine, fr, fids, grp, inv){
   }
   body.innerHTML = html;
 }
-function calendarHTML(mine, theirs, mineKeys, theirKeys, perDay, friend, groups, invitedKeys){
-  invitedKeys = invitedKeys || new Set();
-  const all = groups ? groups.map(g=>g.e).sort((a,b)=>a.d.date - b.d.date) : mine.concat(theirs).sort((a,b)=>a.d.date - b.d.date);
+function calendarHTML(mine, theirs, mineKeys, theirKeys, perDay, friend, groups, reserved){
+  reserved = reserved || [];
+  const all = (groups ? groups.map(g=>g.e) : mine.concat(theirs)).concat(reserved).sort((a,b)=>a.d.date - b.d.date);
   if(!agState.month){ const f = (all[0] ? all[0].d.date : new Date()); agState.month = new Date(f.getFullYear(), f.getMonth(), 1); }
   const m0 = agState.month, y = m0.getFullYear(), mo = m0.getMonth();
   const first = new Date(y, mo, 1), startDow = (first.getDay() + 6) % 7, days = new Date(y, mo + 1, 0).getDate();
@@ -2887,8 +2920,9 @@ function calendarHTML(mine, theirs, mineKeys, theirKeys, perDay, friend, groups,
     groups.forEach(g=>{ const k = dayKey(g.e.d.date); (byDay[k] = byDay[k] || []).push({ e: g.e, kind: g.mine ? (g.count > 1 ? "both" : "mine") : (g.count > 1 ? "group" : "friend"), g }); });
   } else {
     mine.forEach(e=>push(e, friend && theirKeys.has(dKey(e.s,e.d)) ? "both" : "mine"));
-    theirs.forEach(e=>{ const k = dKey(e.s,e.d); if(!mineKeys.has(k)) push(e, invitedKeys.has(k) ? "both" : "friend"); });
+    theirs.forEach(e=>{ const k = dKey(e.s,e.d); if(!mineKeys.has(k)) push(e, "friend"); });
   }
+  reserved.forEach(e=>push(e, "resa"));
   const today = dayKey(new Date());
   let cells = "";
   for(let k = 0; k < startDow; k++) cells += `<div class="cal-cell empty"></div>`;
@@ -2896,11 +2930,11 @@ function calendarHTML(mine, theirs, mineKeys, theirKeys, perDay, friend, groups,
     const key = y + "-" + mo + "-" + dd, items = (byDay[key] || []).sort((a,b)=>a.e.d.date - b.e.d.date);
     const conflict = (perDay[key] || 0) > 1;
     cells += `<div class="cal-cell${key === today ? " today" : ""}${conflict ? " conflict" : ""}"><span class="cal-n">${dd}</span>${items.slice(0, 3).map(({ e, kind, g })=>
-      `<button type="button" class="cal-ev ${kind}" data-ag-open="${esc(e.s.id)}" data-i="${e.i}" title="${esc(e.s.display.title)}${e.d.hasTime ? ", " + esc(timeLabel(e.d.date,true)) : ""}${g ? " — " + esc(g.who) : ""}">${g && g.count > 1 ? `<b class="cnt">${g.count}</b>` : ""}${e.d.hasTime ? `<i>${esc(timeLabel(e.d.date,true).replace(" h ", "h").replace(" h","h"))}</i> ` : ""}${esc(e.s.display.title)}</button>`).join("")}${items.length > 3 ? `<span class="cal-more">+${items.length - 3}</span>` : ""}</div>`;
+      `<button type="button" class="cal-ev ${kind}" data-ag-open="${esc(e.s.id)}" data-i="${e.i}" title="${esc(e.s.display.title)}${e.d.hasTime ? ", " + esc(timeLabel(e.d.date,true)) : ""}${g ? " — " + esc(g.who) : ""}${kind === "resa" ? " — réservé" : ""}">${g && g.count > 1 ? `<b class="cnt">${g.count}</b>` : ""}${e.d.hasTime ? `<i>${esc(timeLabel(e.d.date,true).replace(" h ", "h").replace(" h","h"))}</i> ` : ""}${esc(e.s.display.title)}</button>`).join("")}${items.length > 3 ? `<span class="cal-more">+${items.length - 3}</span>` : ""}</div>`;
   }
-  const legend = groups
+  const legend = (reserved.length ? `<span class="lg resa">Réservé</span>` : "") + (groups
     ? `<span class="lg mine">Moi seul</span><span class="lg both">À plusieurs, avec moi</span><span class="lg group">À plusieurs, sans moi</span><span class="lg friend">Une autre personne</span><span class="lg conflict">Même jour</span><span class="lg-note">Le chiffre indique le nombre de personnes.</span>`
-    : `<span class="lg mine">Mes dates</span>${friend ? `<span class="lg both">Ensemble</span><span class="lg friend">${esc(friend.n)}</span>` : ""}${invitedKeys.size ? `<span class="lg both">Réservé pour moi</span>` : ""}<span class="lg conflict">Même jour</span>`;
+    : `<span class="lg mine">Mes dates</span>${friend ? `<span class="lg both">Ensemble</span><span class="lg friend">${esc(friend.n)}</span>` : ""}<span class="lg conflict">Même jour</span>`);
   return `<div class="cal-nav"><button type="button" class="icon-btn" data-cal="-1" aria-label="Mois précédent">‹</button><b>${esc(cap(fmt.monLong.format(m0)))} ${y}</b><button type="button" class="icon-btn" data-cal="1" aria-label="Mois suivant">›</button></div>
     <div class="cal-grid">${["lun","mar","mer","jeu","ven","sam","dim"].map(x=>`<div class="cal-dow">${x}</div>`).join("")}${cells}</div>
     <div class="cal-legend">${legend}</div>`;

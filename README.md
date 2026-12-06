@@ -111,12 +111,18 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
   réactive. La date est ajoutée à l’agenda si elle n’y était pas.
   - **Participants** : on indique qui accompagne, parmi les membres de ses groupes ; « Modifier les participants »
     permet d’y revenir à tout moment.
+  - **Section « Spectacles réservés »** (en tête de Mon agenda) : toutes les dates cochées « Réservé », et celles qu’un
+    membre de vos groupes a réservées pour vous. Elles ne figurent plus parmi vos dates choisies ni dans les
+    comparaisons ; dans le calendrier, elles ont leur propre couleur. Décocher la case les remet parmi vos dates.
   - Chaque participant voit la date dans son propre agenda, avec la mention « Réservé par … pour vous »
     (il n’y voit que les autres participants qu’il côtoie dans un de ses groupes).
 - Les données sont rangées par le service dans un fichier Google dédié, créé automatiquement
   (« Invitations spectacles – agendas »), sans toucher au fichier des invitations.
 
 ## Réglages (administrateur)
+
+Quatre blocs repliables : **Comptes** et **Groupes** (dépliés à l’ouverture), **Configuration** (copyright, adresse du
+service, onglets lus, horizon d’affichage, BilletRéduc, Wikipédia) et **Diagnostic** (affiches, spectacles à enrichir).
 
 - **Copyright** : texte affiché en dernière ligne du bas de page, précédé de ©, pour tous les visiteurs.
 - **Diagnostic des affiches**, liste des spectacles sans affiche (bas de page), options d’affichage.
