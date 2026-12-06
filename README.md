@@ -65,6 +65,8 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
   mot de passe, nom affiché facultatif, mode), changer son mode ou son mot de passe (« Proposer un mot de passe »
   en génère un), le supprimer. Un compte par personne : c’est lui qui porte l’agenda.
 - Chacun peut changer son **nom affiché** (celui que voient ses groupes) dans « Mon compte ».
+- Chacun peut aussi y **changer son mot de passe** (« Changer mon mot de passe » : l’actuel est demandé, 8 caractères
+  au minimum) ; ses autres appareils sont alors déconnectés. L’administrateur peut toujours le remplacer.
 - Les mots de passe sont enregistrés chiffrés dans le service de données : on peut les remplacer, pas les relire.
 - Le dernier compte administrateur ne peut être ni supprimé ni rétrogradé, et on ne peut pas supprimer
   le compte avec lequel on est connecté. Un compte supprimé est retiré de ses groupes.
@@ -121,7 +123,7 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
 
 ## Réglages (administrateur)
 
-Quatre blocs repliables : **Comptes** et **Groupes** (dépliés à l’ouverture), **Configuration** (copyright, adresse du
+Quatre blocs repliables, chacun de sa couleur et repliés à l’ouverture : **Comptes**, **Groupes**, **Configuration** (copyright, adresse du
 service, onglets lus, horizon d’affichage, BilletRéduc, Wikipédia) et **Diagnostic** (affiches, spectacles à enrichir).
 
 - **Copyright** : texte affiché en dernière ligne du bas de page, précédé de ©, pour tous les visiteurs.

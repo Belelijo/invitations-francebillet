@@ -15,7 +15,7 @@ const SHEET_ID = "A-REMPLACER";
 // ⚙ Adresse de votre site web (ex. "https://invitations-francebillet.netlify.app"), sans « / » final.
 // Facultative : affichée par liensAcces et sur la page du service ; le site fonctionne même si elle reste vide.
 const APP_URL = "https://belelijo.github.io/invitations-francebillet";
-const SCRIPT_VERSION = "2026-12-06b";   // affichée par le diagnostic de l'appli
+const SCRIPT_VERSION = "2026-12-07a";   // affichée par le diagnostic de l'appli
 let TRACE = null;                        // journal des requêtes en mode diagnostic
 // Une requête en échec (site injoignable, délai…) ne doit jamais faire échouer tout le lot
 const FAILED = { getResponseCode: () => 0, getContentText: () => "", getHeaders: () => ({}), getBlob: () => ({ getBytes: () => [] }) };
@@ -417,6 +417,32 @@ function setMyName(p) {
   return { ok: true, nom: nameOf(list[i]) };
 }
 
+/* Chacun peut changer son propre mot de passe, en donnant l'actuel (l'administrateur garde la main sur tous les comptes).
+   Les autres sessions du compte tombent ; celle-ci est renouvelée pour la durée qui lui restait. */
+function setMyPassword(p) {
+  const token = String(p.jeton || ""), se = sessionOf(token);
+  if (!se) throw new Error("Connectez-vous pour changer votre mot de passe.");
+  const cache = CacheService.getScriptCache(), failKey = "fail:" + se.login;
+  const fails = parseInt(cache.get(failKey) || "0", 10);
+  if (fails >= 5) throw new Error("Trop d'essais. Réessayez dans 15 minutes.");
+  const list = storedAccounts(), i = list.findIndex(a => a.login === se.login);
+  const old = String(p.ancien || ""), pw = String(p.motDePasse || "");
+  if (pwHash(list[i].salt, old) !== list[i].hash) {
+    cache.put(failKey, String(fails + 1), 900);
+    Utilities.sleep(600);
+    throw new Error("Mot de passe actuel incorrect.");
+  }
+  cache.remove(failKey);
+  if (pw.length < 8) throw new Error("Le nouveau mot de passe doit faire au moins 8 caractères.");
+  if (pw === old) throw new Error("Le nouveau mot de passe doit être différent de l'actuel.");
+  let exp = 0; try { exp = JSON.parse(props().getProperty("s:" + token) || "{}").e || 0; } catch (e) {}
+  list[i].salt = newSalt(); list[i].hash = pwHash(list[i].salt, pw); list[i].modifie = Date.now();
+  saveAccounts(list);
+  try { props().deleteProperty("s:" + token); } catch (e) {}
+  const s = newSession(list[i], Math.max(exp - Date.now(), 3600000) / 86400000);
+  return { ok: true, jeton: s.jeton, expire: s.expire };
+}
+
 function purgeSessions() {
   try {
     const all = props().getProperties(), now = Date.now();
@@ -448,6 +474,7 @@ function route(p) {
   if (p.action === "syncPut") return syncPut(p);
   if (p.action === "groupes") return myGroups(p);
   if (p.action === "setName") return setMyName(p);
+  if (p.action === "setPassword") return setMyPassword(p);
   if (p.action === "logout") { try { if (/^[\w-]{20,80}$/.test(String(p.jeton || ""))) props().deleteProperty("s:" + p.jeton); } catch (e) {} return { ok: true }; }
   const role = roleOf(p);
   if (p.action === "diag" && role !== "admin") throw new Error("Réservé à l'administrateur");
