@@ -1,7 +1,7 @@
 # Invitations spectacles — application web
 
 Site web autonome (installable sur téléphone, utilisable hors ligne) qui affiche les spectacles,
-les dates et les places restantes du fichier des invitations, avec trois modes d’accès (consultation, collaborateur, administrateur) et une connexion par identifiant et mot de passe.
+les dates et les places restantes du fichier des invitations, avec des comptes (ami, collaborateur, administrateur), des groupes qui partagent leurs agendas et une connexion par identifiant et mot de passe.
 
 **Hébergement** : GitHub Pages, depuis la branche `main` de ce dépôt —
 https://belelijo.github.io/invitations-francebillet/ (chaque `git push` met le site à jour).
@@ -56,64 +56,65 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
 
 | Situation | Mode | Droits |
 |---|---|---|
-| sans connexion | **Consultation** | naviguer, rechercher, voir dates et places ; pas de réservation, pas de fichier, pas de réglages |
-| connecté avec un compte « collaborateur » | **Collaborateur** | réserver et ouvrir le fichier ; pas de réglages |
-| connecté avec un compte « admin » | **Administrateur** | tout (réglages, copyright, diagnostic) |
+| sans connexion | **Consultation** | naviguer, rechercher, voir dates et places ; favoris et agenda gardés sur l’appareil seulement |
+| connecté avec un compte « ami » | **Ami** | comme la consultation, avec favoris et agenda synchronisés entre appareils et partagés avec ses groupes |
+| connecté avec un compte « collaborateur » | **Collaborateur** | en plus : réserver et ouvrir le fichier ; pas de réglages |
+| connecté avec un compte « admin » | **Administrateur** | tout : réglages, comptes, groupes, case « Réservé » et participants, copyright, diagnostic |
 
-- **Gestion des comptes : Réglages › Comptes** (connecté en administrateur) : ajouter un compte,
-  changer son mode ou son mot de passe (« Proposer un mot de passe » en génère un), le supprimer.
-  Un compte par personne est préférable : on peut en supprimer un sans gêner les autres.
+- **Gestion des comptes : Réglages › Comptes** (connecté en administrateur) : ajouter un compte (identifiant,
+  mot de passe, nom affiché facultatif, mode), changer son mode ou son mot de passe (« Proposer un mot de passe »
+  en génère un), le supprimer. Un compte par personne : c’est lui qui porte l’agenda.
+- Chacun peut changer son **nom affiché** (celui que voient ses groupes) dans « Mon compte ».
 - Les mots de passe sont enregistrés chiffrés dans le service de données : on peut les remplacer, pas les relire.
 - Le dernier compte administrateur ne peut être ni supprimé ni rétrogradé, et on ne peut pas supprimer
-  le compte avec lequel on est connecté.
+  le compte avec lequel on est connecté. Un compte supprimé est retiré de ses groupes.
 - La liste `ACCOUNTS` en haut de `Code.gs` ne sert qu’au premier démarrage et au **secours** :
   mot de passe administrateur perdu → utilisez plutôt `nouveauMotDePasse` (un seul compte, les autres sont conservés) ;
   `reinitialiserComptes` remplace tous les comptes par cette liste. Conseil : gardez au moins deux comptes administrateurs.
 - Le mot de passe est vérifié par le service de données et n’est jamais conservé dans le navigateur,
   qui ne garde qu’un jeton de session : 30 jours avec « Rester connecté », sinon jusqu’à la fermeture du navigateur.
 - Après 5 mots de passe erronés, le compte est bloqué 15 minutes.
-- Changer un mot de passe ou supprimer un compte ferme ses sessions ; `deconnecterTout` les ferme toutes.
-- Hors administrateur, les noms, prénoms et e-mails ne sont jamais envoyés au navigateur.
+- Changer un mot de passe ou le mode d’un compte, ou le supprimer, ferme ses sessions ; `deconnecterTout` les ferme toutes.
+- Hors administrateur, les noms, prénoms et e-mails du fichier ne sont jamais envoyés au navigateur.
 - Les anciens liens à clé (`?cle=…`) sont désactivés (`ALLOW_URL_KEYS` dans `Code.gs`).
 - Les collaborateurs doivent pouvoir **modifier** le Google Sheets pour s’inscrire (partage « Éditeur »).
 
-## Favoris et « Mon agenda »
+## Groupes
 
-Disponibles pour tout le monde (même sans connexion), enregistrés sur l’appareil :
+- **Gestion : Réglages › Groupes** (administrateur). Un groupe a un nom et des membres choisis parmi les comptes
+  déclarés ; chaque case cochée ou nom modifié est enregistré aussitôt. Il peut y avoir plusieurs groupes, et un
+  même compte peut appartenir à plusieurs d’entre eux (A avec B dans « Famille », A avec C dans « Collègues »).
+- Les membres d’un groupe **voient les favoris et l’agenda les uns des autres**, automatiquement : il n’y a plus de
+  lien de partage à envoyer. Deux personnes qui n’ont aucun groupe en commun ne se voient pas.
+- Un administrateur qui veut partager son agenda avec un groupe doit s’y cocher lui-même.
+
+## Favoris et « Mon agenda »
 
 - **♥ sur une carte** : met le spectacle en favori. Filtre « ♥ Mes favoris » dans la liste des genres.
 - **Bouton agenda à côté d’une date** (dans la fiche) : ajoute la date à « Mon agenda ».
 - **Mon agenda** (bouton calendrier de l’en-tête) : vues *Liste* et *Calendrier*, places restantes en direct,
   alerte « Même jour » quand deux spectacles tombent le même jour, favoris sans date avec ajout rapide.
   Les dates passées ou retirées du fichier disparaissent d’elles-mêmes.
-- **Réserver depuis l’agenda** : collaborateurs et administrateurs ; en consultation, l’agenda est un aperçu.
-- **Partager mon agenda** : crée un lien (prénom + spectacles et dates choisis, rien d’autre). La personne
-  qui l’ouvre voit les deux agendas comparés : « Ensemble ✓ » pour les dates communes, même spectacle à une
-  autre date, et les dates proposées qu’elle peut ajouter en un clic. Les agendas reçus restent disponibles
-  dans « Comparer avec » ; un nouveau lien de la même personne remplace le précédent.
-- **Favoris partagés** : vos spectacles favoris sans date sont aussi partagés. En comparaison avec une personne,
-  la rubrique « Spectacles qui intéressent Marie, sans date choisie » les affiche (« ♥ vous aussi » si vous les
-  avez aussi en favori), avec leurs prochaines dates à ajouter en un toucher. En vue « Tout le monde »,
-  « Spectacles qui intéressent plusieurs personnes » croise favoris et dates de chacun (« 3 personnes : Marie, Paul + vous »).
-- **Homonymes** : deux agendas reçus au même prénom s’affichent « Marie (1) », « Marie (2) » (ordre de réception).
-  **Renommer** (à côté de « Retirer cet agenda ») donne un nom à votre convenance (« Marie – Compta »), conservé
-  lors des mises à jour et synchronisé entre vos appareils ; nom vide = retour au prénom d’origine. Au moment
-  de partager, un aperçu indique ce que verront vos amis et invite à préciser un prénom courant.
-- **Tout le monde** (dès deux agendas reçus, dans « Comparer avec ») : tous les agendas reçus superposés
-  au vôtre. Chaque date indique qui l’a choisie (« 3 personnes : Alice, Paul + vous ») ; les soirées qui
-  réunissent le plus de monde apparaissent en tête, et le calendrier affiche le nombre de personnes par soirée.
-- **Synchronisation entre appareils** (encart en haut de « Mon agenda ») : favoris, dates, prénom de partage
-  et agendas reçus se retrouvent sur l’ordinateur, le smartphone, etc.
-  - connecté avec un compte : automatique, il suffit de se connecter sur chaque appareil ;
-  - sans compte : « Créer mon code » donne un code personnel (ex. `LOGE-7K4P-M2QX`) à saisir sur les autres
-    appareils (« J’ai déjà un code ») ; ce qui existait déjà sur l’appareil est fusionné, rien n’est perdu.
-  - Les données sont rangées par le service dans un fichier Google dédié, créé automatiquement
-    (« Invitations spectacles – agendas »), sans toucher au fichier des invitations ; les codes n’y sont pas
-    conservés en clair. Quiconque connaît un code voit les favoris et l’agenda correspondants (aucune donnée sensible).
-- **Partage en direct** : le lien (court, `…?ag=…`) reste valable ; chaque changement de votre agenda est
-  republié automatiquement et vos amis voient la version à jour (« à jour, modifié le … »). Vous seul pouvez
-  le modifier (clé secrète, synchronisée entre vos appareils). « Arrêter le partage » le retire : vos amis
-  gardent la dernière version, avec une mention. Les anciens liens (`…?agenda=…`) fonctionnent toujours.
+- **Synchronisation** : avec un compte (ami, collaborateur ou administrateur), favoris et agenda se retrouvent sur
+  tous les appareils où l’on se connecte. Sans compte, ils restent sur l’appareil. Les anciens codes de
+  synchronisation (`LOGE-7K4P-M2QX`) et les liens « Partager mon agenda » (`…?ag=…`, `…?agenda=…`) n’existent plus.
+- **Comparer avec un groupe** (« Comparer avec le groupe », dans Mon agenda) :
+  - le groupe au complet : tous les agendas superposés au vôtre ; chaque date indique qui l’a choisie
+    (« 3 personnes : Alice, Paul + vous »), les soirées qui réunissent le plus de monde apparaissent en tête,
+    et « Spectacles qui intéressent plusieurs personnes » croise favoris et dates de chacun ;
+  - certains membres seulement : décochez les autres dans les cases à côté du groupe ;
+  - une seule personne : « Ensemble ✓ » pour les dates communes, même spectacle à une autre date, dates proposées
+    à ajouter en un clic, et ses favoris sans date choisie.
+- **Réserver depuis l’agenda** : collaborateurs et administrateurs.
+- **Case « Réservé »** (administrateur, dans la fiche d’un spectacle et dans Mon agenda) : à cocher une fois la
+  réservation réellement faite. Le bouton « Réserver » reste affiché mais devient inactif ; décocher la case le
+  réactive. La date est ajoutée à l’agenda si elle n’y était pas.
+  - **Participants** : on indique qui accompagne, parmi les membres de ses groupes ; « Modifier les participants »
+    permet d’y revenir à tout moment.
+  - Chaque participant voit la date dans son propre agenda, avec la mention « Réservé par … pour vous »
+    (il n’y voit que les autres participants qu’il côtoie dans un de ses groupes).
+- Les données sont rangées par le service dans un fichier Google dédié, créé automatiquement
+  (« Invitations spectacles – agendas »), sans toucher au fichier des invitations.
 
 ## Réglages (administrateur)
 

@@ -12,7 +12,7 @@ const SHEET_ID = "A-REMPLACER";
 // ⚙ Adresse de votre site web (ex. "https://invitations-francebillet.netlify.app"), sans « / » final.
 // Facultative : affichée par liensAcces et sur la page du service ; le site fonctionne même si elle reste vide.
 const APP_URL = "https://belelijo.github.io/invitations-francebillet";
-const SCRIPT_VERSION = "2026-11-26a";   // affichée par le diagnostic de l'appli
+const SCRIPT_VERSION = "2026-12-06a";   // affichée par le diagnostic de l'appli
 let TRACE = null;                        // journal des requêtes en mode diagnostic
 // Une requête en échec (site injoignable, délai…) ne doit jamais faire échouer tout le lot
 const FAILED = { getResponseCode: () => 0, getContentText: () => "", getHeaders: () => ({}), getBlob: () => ({ getBytes: () => [] }) };
@@ -120,10 +120,11 @@ function isAllowed() {
 }
 
 /* ================= Comptes et modes d'accès =================
-   Sans connexion, le site s'ouvre en CONSULTATION (navigation seule).
+   Sans connexion, le site s'ouvre en CONSULTATION (navigation seule, favoris gardés sur l'appareil).
    Bouton « Se connecter » : identifiant + mot de passe → mode du compte.
-     collaborateur : réservation et ouverture du fichier, sans les réglages
-     admin         : tout
+     ami           : consultation, avec favoris et agenda synchronisés et partagés avec ses groupes
+     collaborateur : + réservation et ouverture du fichier, sans les réglages
+     admin         : tout (réglages, comptes, groupes, case « Réservé » et participants)
    Les comptes se gèrent dans l'application (Réglages › Comptes, en administrateur). Ils sont enregistrés
    dans les propriétés du script, mots de passe chiffrés (empreinte SHA-256 salée, non réversible).
    La liste ci-dessous ne sert qu'au tout premier démarrage, et à la fonction de secours
@@ -142,11 +143,14 @@ function pwHash(salt, pw) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + "|" + String(pw)));
 }
 function newSalt() { return Utilities.getUuid().replace(/-/g, ""); }
+function normRole(r) { return r === "admin" ? "admin" : r === "collaborateur" ? "collaborateur" : "ami"; }
+function cleanName(n) { return String(n == null ? "" : n).replace(/\s+/g, " ").trim().slice(0, 40); }
+function nameOf(a) { return (a && a.nom) || (a && a.login) || ""; }
 function storedAccounts() {
   let list = null;
   try { list = JSON.parse(props().getProperty("comptes") || "null"); } catch (e) {}
   if (!Array.isArray(list) || !list.length) {                 // premier démarrage : comptes initiaux
-    list = ACCOUNTS.map(a => { const salt = newSalt(); return { login: String(a.login).toLowerCase(), role: a.role === "admin" ? "admin" : "collaborateur", salt: salt, hash: pwHash(salt, a.motDePasse), modifie: Date.now() }; });
+    list = ACCOUNTS.map(a => { const salt = newSalt(); return { login: String(a.login).toLowerCase(), role: normRole(a.role), nom: cleanName(a.nom), salt: salt, hash: pwHash(salt, a.motDePasse), modifie: Date.now() }; });
     props().setProperty("comptes", JSON.stringify(list));
   }
   return list;
@@ -157,7 +161,7 @@ function accountFor(login) {
   return storedAccounts().filter(a => a.login === login)[0] || null;
 }
 function accountStamp(a) {             // change si le mot de passe ou le rôle change : invalide les sessions
-  return String(a.hash).slice(0, 12) + (a.role === "admin" ? "A" : "C");
+  return String(a.hash).slice(0, 12) + (a.role === "admin" ? "A" : a.role === "collaborateur" ? "C" : "F");
 }
 function newSession(a, days) {
   const token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 12);
@@ -172,11 +176,11 @@ function sessionOf(token) {
   if (!v) return null;
   const a = accountFor(v.l);
   if (!a || v.e < Date.now() || v.h !== accountStamp(a)) { try { props().deleteProperty("s:" + token); } catch (e) {} return null; }
-  return { login: a.login, role: a.role };
+  return { login: a.login, role: normRole(a.role), nom: nameOf(a) };
 }
 function roleOf(p) {
   const s = sessionOf(p.jeton);
-  if (s) return s.role === "admin" ? "admin" : "collaborateur";
+  if (s) return s.role;
   const cle = String(p.cle || "").trim();
   if (ALLOW_URL_KEYS && cle) {
     if (cle === ACCESS_KEYS.admin) return "admin";
@@ -186,26 +190,14 @@ function roleOf(p) {
 }
 function roleFor(cle) { return roleOf({ cle: cle }); }   // compatibilité
 
-/* ================= Synchronisation des favoris et agendas entre appareils =================
-   Chaque « espace » est rattaché soit à un compte (connexion), soit à un code de synchronisation
-   (visiteurs sans compte). Les données sont rangées dans un fichier Google dédié, créé automatiquement
-   (« Invitations spectacles – agendas »). Les codes n'y sont pas conservés en clair (empreinte SHA-256). */
-const SYNC_CODE_RE = /^[A-Z]{3,9}-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
+/* ================= Synchronisation des favoris et agendas =================
+   Chaque compte a son « espace » : favoris, dates de l'agenda et réservations confirmées. Il suffit de se
+   connecter sur un autre appareil pour les y retrouver. Les données sont rangées dans un fichier Google dédié,
+   créé automatiquement (« Invitations spectacles – agendas »). Sans compte, tout reste sur l'appareil. */
 const SYNC_MAX = 45000;                     // taille maximale d'un espace (caractères JSON)
-function normCode(c) { return String(c || "").trim().toUpperCase().replace(/\s+/g, "").replace(/[–—]/g, "-"); }
-function newSyncCode() {
-  const words = ["RIDEAU", "LOGE", "BALCON", "RAPPEL", "LUSTRE", "COULISSE", "OVATION", "PARTERRE", "ENTRACTE", "REGIE"];
-  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Date.now());
-  let tail = ""; for (let i = 0; i < 8; i++) tail += abc[(bytes[i] + 256) % abc.length];
-  return words[(bytes[9] + 256) % words.length] + "-" + tail.slice(0, 4) + "-" + tail.slice(4);
-}
 function syncSpace(p) {
   const se = sessionOf(p.jeton);
-  if (se) return { id: "u:" + se.login, label: "compte « " + se.login + " »" };
-  const c = normCode(p.code);
-  if (SYNC_CODE_RE.test(c)) return { id: "c:" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "sync|" + c)).slice(0, 32), label: "code" };
-  return null;
+  return se ? { id: "u:" + se.login, label: "compte « " + se.login + " »", se: se } : null;
 }
 function syncSheet() {
   let id = props().getProperty("syncSheetId"), ss = null;
@@ -224,8 +216,18 @@ function syncFind(sh, id) {
   for (let i = 0; i < ids.length; i++) if (ids[i][0] === id) return i + 2;
   return 0;
 }
+/* Réservations confirmées : { "onglet|date": { avec: [identifiants des participants], t: horodatage } } */
+function cleanResa(resa) {
+  const out = {};
+  if (!resa || typeof resa !== "object") return out;
+  Object.keys(resa).slice(0, 300).forEach(k => {
+    const v = resa[k] || {};
+    out[String(k).slice(0, 200)] = { avec: (Array.isArray(v.avec) ? v.avec : []).slice(0, 40).map(x => String(x).toLowerCase().slice(0, 40)), t: +v.t || 0 };
+  });
+  return out;
+}
 function syncGet(p) {
-  const sp = syncSpace(p); if (!sp) throw new Error("Code de synchronisation invalide.");
+  const sp = syncSpace(p); if (!sp) throw new Error("Connectez-vous pour synchroniser votre agenda.");
   const sh = syncSheet(), row = syncFind(sh, sp.id);
   if (!row) return { data: null, maj: 0, espace: sp.label };
   const v = sh.getRange(row, 2, 1, 2).getValues()[0];
@@ -233,22 +235,17 @@ function syncGet(p) {
   return { data: data, maj: +v[1] || 0, espace: sp.label };
 }
 function syncPut(p) {
-  const sp = syncSpace(p); if (!sp) throw new Error("Code de synchronisation invalide.");
+  const sp = syncSpace(p); if (!sp) throw new Error("Connectez-vous pour synchroniser votre agenda.");
   let data = p.data;
   if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = null; } }
   if (!data || typeof data !== "object") throw new Error("Données invalides.");
   const clean = {
     shows: (data.shows || []).slice(0, 500).map(String),
     dates: (data.dates || []).slice(0, 1000).map(String),
-    nom: String(data.nom || "").slice(0, 40), id: String(data.id || "").slice(0, 40),
-    sec: String(data.sec || "").slice(0, 64), partage: !!data.partage,
-    amis: data.amis && typeof data.amis === "object" ? data.amis : {}
+    resa: sp.se.role === "admin" ? cleanResa(data.resa) : {}       // la case « Réservé » est réservée aux administrateurs
   };
-  let json = JSON.stringify(clean);
-  if (json.length > SYNC_MAX) {                              // trop d'agendas reçus : les plus anciens sont retirés
-    const ids = Object.keys(clean.amis).sort((a, b) => (clean.amis[a].recu || 0) - (clean.amis[b].recu || 0));
-    while (json.length > SYNC_MAX && ids.length) { delete clean.amis[ids.shift()]; json = JSON.stringify(clean); }
-  }
+  const json = JSON.stringify(clean);
+  if (json.length > SYNC_MAX) throw new Error("Agenda trop volumineux : retirez des favoris ou des dates.");
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = syncSheet(), now = Date.now();
@@ -259,54 +256,85 @@ function syncPut(p) {
   } finally { lock.releaseLock(); }
 }
 
-/* ================= Agendas partagés « en direct » =================
-   Le lien partagé ne contient qu'un identifiant : l'agenda publié est lu ici, à jour.
-   Lecture ouverte à qui a le lien ; écriture et suppression réservées au propriétaire (clé secrète,
-   conservée sous forme d'empreinte). Onglet « partages » du fichier des agendas. */
-const SHARE_ID_RE = /^[a-z0-9]{6,24}$/;
-function shareSheet() {
-  const ss = syncSheet().getParent();
-  return ss.getSheetByName("partages") || (function () { const sh = ss.insertSheet("partages"); sh.getRange(1, 1, 1, 4).setValues([["identifiant", "clé (empreinte)", "agenda", "mis à jour"]]); return sh; })();
+/* ================= Groupes =================
+   Un groupe réunit des comptes : ses membres voient les favoris et les agendas les uns des autres, sans lien
+   de partage. Un compte peut appartenir à plusieurs groupes. Les groupes se gèrent dans l'application
+   (Réglages › Groupes, en administrateur) ; ils sont enregistrés dans les propriétés du script (« g:… »). */
+const GROUP_ID_RE = /^[a-z0-9]{6,16}$/;
+function allGroups() {
+  const all = props().getProperties(), out = [];
+  Object.keys(all).filter(k => k.indexOf("g:") === 0).forEach(k => {
+    try { const g = JSON.parse(all[k]); if (g && g.id && Array.isArray(g.membres)) out.push(g); } catch (e) {}
+  });
+  return out.sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
 }
-function secHash(sec) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "share|" + sec)).slice(0, 32); }
-function sharePut(p) {
-  const id = String(p.id || ""), sec = String(p.secret || "");
-  if (!SHARE_ID_RE.test(id) || sec.length < 16) throw new Error("Partage invalide.");
-  let data = p.data; if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = null; } }
-  if (!data || !Array.isArray(data.d)) throw new Error("Données invalides.");
-  const clean = { n: String(data.n || "").slice(0, 40), d: data.d.slice(0, 300).map(x => [String(x[0]), String(x[1])]), s: (data.s || []).slice(0, 300).map(String) };
+function listGroups() {
+  const known = {}; storedAccounts().forEach(a => { known[a.login] = true; });
+  return allGroups().map(g => ({ id: g.id, nom: g.nom, membres: g.membres.filter(l => known[l]), par: g.par || "", modifie: g.modifie || 0 }));
+}
+function saveGroup(p, me) {
+  const nom = cleanName(p.nom);
+  if (!nom) throw new Error("Donnez un nom au groupe.");
+  const known = {}; storedAccounts().forEach(a => { known[a.login] = true; });
+  let membres = p.membres;
+  if (typeof membres === "string") membres = membres.split(",");
+  membres = (Array.isArray(membres) ? membres : []).map(x => String(x).trim().toLowerCase()).filter((x, i, arr) => known[x] && arr.indexOf(x) === i).slice(0, 60);
+  let id = String(p.id || "");
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    const sh = shareSheet(), row = syncFind(sh, id), now = Date.now(), h = secHash(sec);
-    if (row) {
-      if (sh.getRange(row, 2).getValue() !== h) throw new Error("Ce partage appartient à quelqu'un d'autre.");
-      sh.getRange(row, 3, 1, 2).setValues([[JSON.stringify(clean), now]]);
-    } else sh.appendRow([id, h, JSON.stringify(clean), now]);
-    return { ok: true, t: now };
+    const others = allGroups().filter(g => g.id !== id);
+    if (others.some(g => String(g.nom).toLowerCase() === nom.toLowerCase())) throw new Error("Un groupe porte déjà ce nom.");
+    let prev = null;
+    if (id) {
+      if (!GROUP_ID_RE.test(id)) throw new Error("Groupe invalide.");
+      try { prev = JSON.parse(props().getProperty("g:" + id) || "null"); } catch (e) {}
+      if (!prev) throw new Error("Groupe introuvable.");
+    } else {
+      if (others.length >= 100) throw new Error("Trop de groupes (100 au maximum).");
+      id = Utilities.getUuid().replace(/-/g, "").slice(0, 10);
+    }
+    props().setProperty("g:" + id, JSON.stringify({ id: id, nom: nom, membres: membres, par: prev ? prev.par : (me ? me.login : ""), modifie: Date.now() }));
   } finally { lock.releaseLock(); }
+  return { ok: true, id: id, groupes: listGroups() };
 }
-function shareGet(p) {
-  const ids = String(p.ids || "").split(",").map(x => x.trim()).filter(x => SHARE_ID_RE.test(x)).slice(0, 50);
-  const sh = shareSheet(), last = sh.getLastRow(), out = {};
-  ids.forEach(id => { out[id] = null; });
-  if (last >= 2 && ids.length) {
-    sh.getRange(2, 1, last - 1, 4).getValues().forEach(r => {
-      if (out.hasOwnProperty(r[0])) { try { out[r[0]] = Object.assign(JSON.parse(r[2]), { t: +r[3] || 0 }); } catch (e) {} }
+function deleteGroup(p) {
+  const id = String(p.id || "");
+  if (!GROUP_ID_RE.test(id)) throw new Error("Groupe invalide.");
+  props().deleteProperty("g:" + id);
+  return { ok: true, groupes: listGroups() };
+}
+function dropFromGroups(login) {             // compte supprimé : retiré de ses groupes
+  allGroups().forEach(g => {
+    if (g.membres.indexOf(login) < 0) return;
+    g.membres = g.membres.filter(l => l !== login); g.modifie = Date.now();
+    props().setProperty("g:" + g.id, JSON.stringify(g));
+  });
+}
+/* Mes groupes, avec les favoris, l'agenda et les réservations de chaque membre.
+   Dans une réservation, seuls les participants que je côtoie dans un de mes groupes me sont transmis. */
+function myGroups(p) {
+  const se = sessionOf(p.jeton);
+  if (!se) throw new Error("Connectez-vous pour voir vos groupes.");
+  const accounts = {}; storedAccounts().forEach(a => { accounts[a.login] = a; });
+  const mine = listGroups().filter(g => g.membres.indexOf(se.login) >= 0);
+  const visible = {}; visible[se.login] = true;
+  mine.forEach(g => g.membres.forEach(l => { visible[l] = true; }));
+  const docs = {};
+  if (mine.length) {
+    const sh = syncSheet(), last = sh.getLastRow();
+    if (last >= 2) sh.getRange(2, 1, last - 1, 3).getValues().forEach(r => {
+      const id = String(r[0]);
+      if (id.indexOf("u:") !== 0 || !visible[id.slice(2)]) return;
+      try { docs[id.slice(2)] = { d: JSON.parse(r[1]), maj: +r[2] || 0 }; } catch (e) {}
     });
   }
-  return { partages: out };
-}
-function shareDelete(p) {
-  const id = String(p.id || ""), sec = String(p.secret || "");
-  if (!SHARE_ID_RE.test(id)) throw new Error("Partage invalide.");
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  try {
-    const sh = shareSheet(), row = syncFind(sh, id);
-    if (!row) return { ok: true };
-    if (sh.getRange(row, 2).getValue() !== secHash(sec)) throw new Error("Ce partage appartient à quelqu'un d'autre.");
-    sh.deleteRow(row);
-    return { ok: true };
-  } finally { lock.releaseLock(); }
+  const member = l => {
+    const a = accounts[l], doc = docs[l] || { d: {}, maj: 0 }, resa = {};
+    const src = a.role === "admin" ? cleanResa(doc.d.resa) : {};
+    Object.keys(src).forEach(k => { resa[k] = { avec: src[k].avec.filter(x => visible[x]), t: src[k].t }; });
+    return { login: l, nom: nameOf(a), role: normRole(a.role), moi: l === se.login, shows: (doc.d.shows || []).map(String), dates: (doc.d.dates || []).map(String), resa: resa, maj: doc.maj };
+  };
+  return { moi: { login: se.login, nom: se.nom, role: se.role }, groupes: mine.map(g => ({ id: g.id, nom: g.nom, membres: g.membres.map(member) })) };
 }
 
 /* Connexion : 5 essais ratés → compte bloqué 15 min */
@@ -324,7 +352,7 @@ function login(p) {
   cache.remove(failKey);
   purgeSessions();
   const se = newSession(a, p.rester === "1" ? SESSION_JOURS : SESSION_HEURES / 24);
-  return { ok: true, jeton: se.jeton, login: a.login, role: a.role, expire: se.expire };
+  return { ok: true, jeton: se.jeton, login: a.login, role: normRole(a.role), nom: nameOf(a), expire: se.expire };
 }
 
 /* Gestion des comptes (administrateur uniquement) */
@@ -332,12 +360,13 @@ const LOGIN_RE = /^[a-z0-9][a-z0-9._-]{1,39}$/;
 function listAccounts() {
   const all = props().getProperties(), now = Date.now(), open = {};
   Object.keys(all).filter(k => k.indexOf("s:") === 0).forEach(k => { try { const v = JSON.parse(all[k]); if (v.e > now) open[v.l] = (open[v.l] || 0) + 1; } catch (e) {} });
-  return storedAccounts().map(a => ({ login: a.login, role: a.role, modifie: a.modifie || 0, sessions: open[a.login] || 0 }))
-    .sort((x, y) => (x.role === y.role ? x.login.localeCompare(y.login) : (x.role === "admin" ? -1 : 1)));
+  const rank = { admin: 0, collaborateur: 1, ami: 2 };
+  return storedAccounts().map(a => ({ login: a.login, role: normRole(a.role), nom: a.nom || "", modifie: a.modifie || 0, sessions: open[a.login] || 0 }))
+    .sort((x, y) => (rank[x.role] - rank[y.role]) || x.login.localeCompare(y.login));
 }
 function saveAccount(p, me) {
   const login = String(p.login || "").trim().toLowerCase();
-  const role = p.role === "admin" ? "admin" : "collaborateur";
+  const role = normRole(p.role);
   const pw = String(p.motDePasse || "");
   const list = storedAccounts();
   const i = list.findIndex(a => a.login === login);
@@ -346,13 +375,14 @@ function saveAccount(p, me) {
     if (i >= 0) throw new Error("Ce compte existe déjà.");
     if (pw.length < 8) throw new Error("Le mot de passe doit faire au moins 8 caractères.");
     const salt = newSalt();
-    list.push({ login: login, role: role, salt: salt, hash: pwHash(salt, pw), modifie: Date.now() });
+    list.push({ login: login, role: role, nom: cleanName(p.nom), salt: salt, hash: pwHash(salt, pw), modifie: Date.now() });
   } else {
     if (i < 0) throw new Error("Compte introuvable.");
     if (list[i].role === "admin" && role !== "admin" && list.filter(a => a.role === "admin").length === 1)
       throw new Error("Impossible : c'est le dernier compte administrateur.");
     if (pw && pw.length < 8) throw new Error("Le mot de passe doit faire au moins 8 caractères.");
     list[i].role = role;
+    if (p.nom != null) list[i].nom = cleanName(p.nom);
     if (pw) { list[i].salt = newSalt(); list[i].hash = pwHash(list[i].salt, pw); }
     list[i].modifie = Date.now();
   }
@@ -370,7 +400,18 @@ function deleteAccount(p, me) {
   if (a.role === "admin" && list.filter(x => x.role === "admin").length === 1) throw new Error("Impossible : c'est le dernier compte administrateur.");
   if (me && me.login === login) throw new Error("Vous ne pouvez pas supprimer le compte avec lequel vous êtes connecté.");
   saveAccounts(list.filter(x => x.login !== login));        // ses sessions deviennent invalides (compte introuvable)
+  dropFromGroups(login);
   return { ok: true, comptes: listAccounts() };
+}
+
+/* Chacun peut changer le nom sous lequel ses groupes le voient */
+function setMyName(p) {
+  const se = sessionOf(p.jeton);
+  if (!se) throw new Error("Connectez-vous pour changer votre nom.");
+  const list = storedAccounts(), i = list.findIndex(a => a.login === se.login);
+  list[i].nom = cleanName(p.nom);
+  saveAccounts(list);
+  return { ok: true, nom: nameOf(list[i]) };
 }
 
 function purgeSessions() {
@@ -400,16 +441,20 @@ function sanitizeRows(rows) {
 /* Aiguillage commun : appels par adresse (/exec?action=…) et appels de la page hébergée (api) */
 function route(p) {
   if (p.action === "login") return login(p);
-  if (p.action === "syncNewCode") return { code: newSyncCode() };
   if (p.action === "syncGet") return syncGet(p);
   if (p.action === "syncPut") return syncPut(p);
-  if (p.action === "sharePut") return sharePut(p);
-  if (p.action === "shareGet") return shareGet(p);
-  if (p.action === "shareDelete") return shareDelete(p);
+  if (p.action === "groupes") return myGroups(p);
+  if (p.action === "setName") return setMyName(p);
   if (p.action === "logout") { try { if (/^[\w-]{20,80}$/.test(String(p.jeton || ""))) props().deleteProperty("s:" + p.jeton); } catch (e) {} return { ok: true }; }
   const role = roleOf(p);
   if (p.action === "diag" && role !== "admin") throw new Error("Réservé à l'administrateur");
-  if (p.action === "whoami") { const se = sessionOf(p.jeton); return { role: role, login: se ? se.login : "" }; }
+  if (p.action === "whoami") { const se = sessionOf(p.jeton); return { role: role, login: se ? se.login : "", nom: se ? se.nom : "" }; }
+  if (["listGroups", "saveGroup", "deleteGroup"].indexOf(p.action) >= 0) {
+    if (role !== "admin") throw new Error("Réservé à l'administrateur");
+    if (p.action === "listGroups") return { groupes: listGroups() };
+    if (p.action === "saveGroup") return saveGroup(p, sessionOf(p.jeton));
+    return deleteGroup(p);
+  }
   if (["listAccounts", "saveAccount", "deleteAccount"].indexOf(p.action) >= 0) {
     if (role !== "admin") throw new Error("Réservé à l'administrateur");
     const me = sessionOf(p.jeton);
