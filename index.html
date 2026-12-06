@@ -908,14 +908,19 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-06b";
+const APP_VERSION = "2026-12-06c";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} },
   del(k){ try{ localStorage.removeItem(k);}catch(e){} }
 };
-function getCfg(){ return Object.assign({}, DEFAULTS, window.APP_CONFIG||{}, LS.get("cfg",{})); }
+function getCfg(){
+  const saved = LS.get("cfg",{}), c = Object.assign({}, DEFAULTS, window.APP_CONFIG||{}, saved);
+  // avec le service de données, l'identifiant du fichier ne vient que de lui : on oublie celui d'anciens réglages
+  if(c.scriptUrl && c.sheetId){ c.sheetId = ""; if(saved.sheetId){ delete saved.sheetId; LS.set("cfg", saved); } }
+  return c;
+}
 let cfg = getCfg();
 /* Hébergée par Google Apps Script : la page parle directement au script (google.script.run),
    sans adresse publique. Ailleurs (Netlify…), elle appelle l'adresse /exec du script. */
