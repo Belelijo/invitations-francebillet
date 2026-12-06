@@ -15,7 +15,7 @@ const SHEET_ID = "A-REMPLACER";
 // ⚙ Adresse de votre site web (ex. "https://invitations-francebillet.netlify.app"), sans « / » final.
 // Facultative : affichée par liensAcces et sur la page du service ; le site fonctionne même si elle reste vide.
 const APP_URL = "https://belelijo.github.io/invitations-francebillet";
-const SCRIPT_VERSION = "2026-12-07a";   // affichée par le diagnostic de l'appli
+const SCRIPT_VERSION = "2026-12-07b";   // affichée par le diagnostic de l'appli
 let TRACE = null;                        // journal des requêtes en mode diagnostic
 // Une requête en échec (site injoignable, délai…) ne doit jamais faire échouer tout le lot
 const FAILED = { getResponseCode: () => 0, getContentText: () => "", getHeaders: () => ({}), getBlob: () => ({ getBytes: () => [] }) };
@@ -220,6 +220,8 @@ function syncFind(sh, id) {
   return 0;
 }
 /* Réservations confirmées : { "onglet|date": { avec: [identifiants des participants], t: horodatage } } */
+// Qui peut cocher « Réservé » et choisir ses participants : ceux qui peuvent réserver
+function canReserve(role) { return role === "admin" || role === "collaborateur"; }
 function cleanResa(resa) {
   const out = {};
   if (!resa || typeof resa !== "object") return out;
@@ -245,7 +247,7 @@ function syncPut(p) {
   const clean = {
     shows: (data.shows || []).slice(0, 500).map(String),
     dates: (data.dates || []).slice(0, 1000).map(String),
-    resa: sp.se.role === "admin" ? cleanResa(data.resa) : {}       // la case « Réservé » est réservée aux administrateurs
+    resa: canReserve(sp.se.role) ? cleanResa(data.resa) : {}       // case « Réservé » : collaborateurs et administrateurs
   };
   const json = JSON.stringify(clean);
   if (json.length > SYNC_MAX) throw new Error("Agenda trop volumineux : retirez des favoris ou des dates.");
@@ -333,7 +335,7 @@ function myGroups(p) {
   }
   const member = l => {
     const a = accounts[l], doc = docs[l] || { d: {}, maj: 0 }, resa = {};
-    const src = a.role === "admin" ? cleanResa(doc.d.resa) : {};
+    const src = canReserve(a.role) ? cleanResa(doc.d.resa) : {};
     Object.keys(src).forEach(k => { resa[k] = { avec: src[k].avec.filter(x => visible[x]), t: src[k].t }; });
     return { login: l, nom: nameOf(a), role: normRole(a.role), moi: l === se.login, shows: (doc.d.shows || []).map(String), dates: (doc.d.dates || []).map(String), resa: resa, maj: doc.maj };
   };

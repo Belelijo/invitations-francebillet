@@ -58,8 +58,8 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
 |---|---|---|
 | sans connexion | **Consultation** | naviguer, rechercher, voir dates et places ; favoris et agenda gardés sur l’appareil seulement |
 | connecté avec un compte « ami » | **Ami** | comme la consultation, avec favoris et agenda synchronisés entre appareils et partagés avec ses groupes |
-| connecté avec un compte « collaborateur » | **Collaborateur** | en plus : réserver et ouvrir le fichier ; pas de réglages |
-| connecté avec un compte « admin » | **Administrateur** | tout : réglages, comptes, groupes, case « Réservé » et participants, copyright, diagnostic |
+| connecté avec un compte « collaborateur » | **Collaborateur** | en plus : réserver, ouvrir le fichier, case « Réservé » et participants ; pas de réglages |
+| connecté avec un compte « admin » | **Administrateur** | tout : en plus, réglages, comptes, groupes, copyright, diagnostic |
 
 - **Gestion des comptes : Réglages › Comptes** (connecté en administrateur) : ajouter un compte (identifiant,
   mot de passe, nom affiché facultatif, mode), changer son mode ou son mot de passe (« Proposer un mot de passe »
@@ -94,7 +94,7 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
 
 - **♥ sur une carte** : met le spectacle en favori. Filtre « ♥ Mes favoris » dans la liste des genres.
 - **Bouton agenda à côté d’une date** (dans la fiche) : ajoute la date à « Mon agenda ».
-- **Mon agenda** (bouton calendrier de l’en-tête) : vues *Liste* et *Calendrier*, places restantes en direct,
+- **Mon agenda** (bouton calendrier de l’en-tête) : liste des dates par mois, places restantes en direct,
   alerte « Même jour » quand deux spectacles tombent le même jour, favoris sans date avec ajout rapide.
   Les dates passées ou retirées du fichier disparaissent d’elles-mêmes.
 - **Synchronisation** : avec un compte (ami, collaborateur ou administrateur), favoris et agenda se retrouvent sur
@@ -108,14 +108,14 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
   - une seule personne : « Ensemble ✓ » pour les dates communes, même spectacle à une autre date, dates proposées
     à ajouter en un clic, et ses favoris sans date choisie.
 - **Réserver depuis l’agenda** : collaborateurs et administrateurs.
-- **Case « Réservé »** (administrateur, dans la fiche d’un spectacle et dans Mon agenda) : à cocher une fois la
+- **Case « Réservé »** (collaborateurs et administrateurs, dans la fiche d’un spectacle et dans Mon agenda) : à cocher une fois la
   réservation réellement faite. Le bouton « Réserver » reste affiché mais devient inactif ; décocher la case le
   réactive. La date est ajoutée à l’agenda si elle n’y était pas.
   - **Participants** : on indique qui accompagne, parmi les membres de ses groupes ; « Modifier les participants »
     permet d’y revenir à tout moment.
   - **Section « Spectacles réservés »** (en tête de Mon agenda) : toutes les dates cochées « Réservé », et celles qu’un
     membre de vos groupes a réservées pour vous. Elles ne figurent plus parmi vos dates choisies ni dans les
-    comparaisons ; dans le calendrier, elles ont leur propre couleur. Décocher la case les remet parmi vos dates.
+    comparaisons. Décocher la case les remet parmi vos dates.
   - Chaque participant voit la date dans son propre agenda, avec la mention « Réservé par … pour vous »
     (il n’y voit que les autres participants qu’il côtoie dans un de ses groupes).
 - Les données sont rangées par le service dans un fichier Google dédié, créé automatiquement
