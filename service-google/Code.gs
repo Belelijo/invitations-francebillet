@@ -8,11 +8,14 @@
  *
  * Installation : voir README.md, section « Script Google ».
  */
+// ⚙ Identifiant du Google Sheets (partie entre /d/ et /edit dans son adresse). Il n'est renseigné que dans
+// l'éditeur Apps Script : dans le dépôt public il reste « A-REMPLACER », et le site ne le reçoit que pour
+// les collaborateurs et administrateurs connectés (bouton « Réserver »).
 const SHEET_ID = "A-REMPLACER";
 // ⚙ Adresse de votre site web (ex. "https://invitations-francebillet.netlify.app"), sans « / » final.
 // Facultative : affichée par liensAcces et sur la page du service ; le site fonctionne même si elle reste vide.
 const APP_URL = "https://belelijo.github.io/invitations-francebillet";
-const SCRIPT_VERSION = "2026-12-06a";   // affichée par le diagnostic de l'appli
+const SCRIPT_VERSION = "2026-12-06b";   // affichée par le diagnostic de l'appli
 let TRACE = null;                        // journal des requêtes en mode diagnostic
 // Une requête en échec (site injoignable, délai…) ne doit jamais faire échouer tout le lot
 const FAILED = { getResponseCode: () => 0, getContentText: () => "", getHeaders: () => ({}), getBlob: () => ({ getBytes: () => [] }) };
@@ -485,6 +488,7 @@ function route(p) {
   const data = readSheet(parseInt(p.maxTabs, 10) || 0);
   if (role !== "admin") data.tabs.forEach(t => { t.rows = sanitizeRows(t.rows); });
   data.role = role;
+  if (role === "admin" || role === "collaborateur") data.fichier = SHEET_ID;   // sert à ouvrir le fichier pour réserver
   data.copyright = PropertiesService.getScriptProperties().getProperty("copyright") || "";
   return data;
 }
