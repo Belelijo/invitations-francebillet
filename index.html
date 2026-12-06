@@ -112,6 +112,10 @@ a{color:inherit}
 /* Réglages : blocs repliables (Comptes, Groupes, Configuration, Diagnostic) */
 .s-block{background:var(--bg);border:1px solid var(--line);border-radius:16px;margin:0 0 12px;padding:0 14px}
 .s-block[hidden]{display:none}
+.s-head{position:sticky;top:-26px;z-index:4;display:flex;align-items:center;gap:12px;margin:-26px -26px 14px;padding:20px 26px 12px;background:var(--surface)}
+.sheet-in .s-head h2{flex:1;margin:0}
+.s-head .s-close{position:static;flex-shrink:0;background:var(--surface-2);color:var(--ink);width:38px;height:38px;backdrop-filter:none}
+.s-block .s-actions{margin-top:4px}
 .s-block > summary{display:flex;align-items:center;gap:10px;padding:13px 0;font:700 17px/1.2 var(--font-display);cursor:pointer;list-style:none;user-select:none}
 .s-block > summary::-webkit-details-marker{display:none}
 .s-block > summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2.4px solid var(--ink-2);border-bottom:2.4px solid var(--ink-2);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
@@ -830,7 +834,10 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 <!-- Réglages -->
 <dialog class="sheet" id="settings" aria-labelledby="sTitle">
   <form class="sheet-in" method="dialog" id="settingsForm" novalidate>
-    <h2 id="sTitle">Réglages</h2>
+    <div class="s-head">
+      <h2 id="sTitle">Réglages</h2>
+      <button class="panel-close s-close" id="cancelSettings" type="button" aria-label="Fermer" title="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
     <details class="s-block" id="accountsField" hidden open>
       <summary>Comptes</summary>
       <div class="field">
@@ -898,6 +905,10 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       <small>Uniquement si vous n’utilisez pas le script Google. Laissez vide sinon.</small>
     </div>
     <div class="status-line" id="sourceLine"></div>
+    <div class="sheet-actions s-actions">
+      <button type="button" class="btn ghost small" id="resetBtn" title="Efface les réglages de configuration gardés sur cet appareil et vide les caches">Valeurs par défaut</button>
+      <button type="button" class="btn small" id="saveSettings">Enregistrer</button>
+    </div>
     </details>
     <details class="s-block" id="diagBlock">
       <summary>Diagnostic</summary>
@@ -918,11 +929,6 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       <label>Installer sur iPhone</label>
       <small>Dans Safari, touchez Partager puis « Sur l’écran d’accueil ».</small>
     </div>
-    <div class="sheet-actions">
-      <button type="button" class="btn ghost small" id="resetBtn">Réinitialiser</button>
-      <button type="button" class="btn ghost small" value="cancel" id="cancelSettings">Annuler</button>
-      <button type="submit" class="btn small" id="saveSettings">Enregistrer</button>
-    </div>
   </form>
 </dialog>
 
@@ -933,7 +939,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-06e";
+const APP_VERSION = "2026-12-07a";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2129,8 +2135,9 @@ window.addEventListener("popstate", ()=>{ if(panel.open && !location.hash) panel
 $("#refreshBtn").onclick = ()=>load();
 $("#settingsBtn").onclick = openSettings;
 $("#cancelSettings").onclick = ()=>$("#settings").close();
-$("#settingsForm").addEventListener("submit", e=>{
-  e.preventDefault();
+// Entrée dans un champ (nouveau compte, groupe…) ne doit ni enregistrer la configuration ni fermer les réglages
+$("#settingsForm").addEventListener("submit", e=>e.preventDefault());
+$("#saveSettings").addEventListener("click", ()=>{
   const v = { apiKey:$("#sApiKey").value.trim(), sheetId:$("#sSheet").value.trim().replace(/.*\/d\/([^/]+).*/,"$1"), maxTabs:Math.max(0,parseInt($("#sMax").value,10)||0), horizonDays:Math.max(7,parseInt($("#sHorizon").value,10)||240), wikipedia:$("#sWiki").checked, billetreduc:$("#sBr").checked, corsProxy:$("#sProxy").value.trim(), scriptUrl:$("#sScript").value.trim() };
   const copy = $("#sCopy").value.trim();
   const copyChanged = copy !== String(state.copyright != null ? state.copyright : (cfg.copyright || ""));
