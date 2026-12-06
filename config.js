@@ -15,8 +15,9 @@ window.APP_CONFIG = {
   // Dans la version hébergée sur Google, il se règle dans l’appli (Réglages, mode administrateur).
   copyright: "",
 
-  // Identifiant du Google Sheets (partie entre /d/ et /edit dans l’URL)
-  sheetId: "A-REMPLACER",
+  // Identifiant du Google Sheets : à laisser vide avec le service de données (scriptUrl). Le service le connaît
+  // et ne le transmet qu’aux collaborateurs et administrateurs connectés. À renseigner seulement sans service.
+  sheetId: "",
 
   // ⚠ À RENSEIGNER : adresse du service de données (votre script Google, se termine par /exec).
   // Il lit le fichier privé, trouve les affiches et vidéos, et décide du mode d'accès (clé du lien).

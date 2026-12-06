@@ -908,7 +908,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-06a";
+const APP_VERSION = "2026-12-06b";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -1050,6 +1050,8 @@ async function loadViaScript(){
     if(getToken() && j.role === "consultation"){ clearSession(); toast("Votre session a expiré : reconnectez-vous pour réserver.", 5000); }
     if(j.role !== ROLE) setRole(j.role); else applyRoleUI();
   }
+  // identifiant du fichier : transmis par le service aux seuls collaborateurs et administrateurs connectés
+  FILE_ID = typeof j.fichier === "string" ? j.fichier : ""; FILE_ID ? LS.set("fichier", FILE_ID) : LS.del("fichier");
   return { tabs: j.tabs||[], source: "script", title: j.title, copyright: j.copyright };
 }
 
@@ -1722,8 +1724,9 @@ function renderFoot(){
 /* =====================================================================
    Panel spectacle
 ===================================================================== */
+let FILE_ID = LS.get("fichier", "");      // reçu du service de données (jamais écrit dans les fichiers du site)
 function sheetUrl(gid, range){
-  let u = `https://docs.google.com/spreadsheets/d/${cfg.sheetId}/edit`;
+  let u = `https://docs.google.com/spreadsheets/d/${FILE_ID || cfg.sheetId}/edit`;
   if(gid!=null){ u += `?gid=${gid}#gid=${gid}`; if(range) u += `&range=${range}`; }
   return u;
 }
@@ -1844,6 +1847,7 @@ function whereText(show, sel){
 async function book(){ if(current) return bookFor(current.show, current.dateIdx); }
 async function bookFor(show, dateIdx){
   if(!CAN_BOOK) return;
+  if(!FILE_ID && !cfg.sheetId){ toast("Fichier pas encore connu : actualisez la page, puis réessayez.", 5000); return; }
   const sel = show.upcoming[dateIdx];
   const target = sel.cell || sel.headerCell;
   const url = sheetUrl(show.gid, target);
@@ -1867,7 +1871,7 @@ async function load({silent=false}={}){
   $("#updated").classList.add("loading");
   if(!state.shows.length) renderSkeleton();
   try{
-    if(!cfg.sheetId) throw new Error("Identifiant du fichier manquant.");
+    if(!cfg.sheetId && !cfg.scriptUrl) throw new Error("Identifiant du fichier manquant.");
     let res;
     if(cfg.scriptUrl) res = await loadViaScript();
     else if(cfg.apiKey) res = await loadViaApi();
@@ -2019,7 +2023,8 @@ function openSettings(){
   $("#sCopy").value = String(state.copyright != null ? state.copyright : (cfg.copyright || ""));
   // avec le service de données, la clé d'API et le relais ne servent plus : champs masqués
   document.querySelectorAll("#sApiKey,#sProxy").forEach(el=>{ const f = el.closest(".field"); if(f) f.hidden = ROLES_BY_SERVICE; });
-  document.querySelectorAll("#sSheet,#sScript").forEach(el=>{ const f = el.closest(".field"); if(f) f.hidden = GAS; });
+  document.querySelectorAll("#sScript").forEach(el=>{ const f = el.closest(".field"); if(f) f.hidden = GAS; });
+  { const f = $("#sSheet").closest(".field"); if(f) f.hidden = ROLES_BY_SERVICE; }   // le service de données connaît le fichier
   $("#sApiKey").value = cfg.apiKey||"";
   $("#sSheet").value = cfg.sheetId||"";
   $("#sMax").value = cfg.maxTabs;
@@ -2215,7 +2220,7 @@ document.querySelectorAll(".filters").forEach(el=>{
   });
   $("#aLogout").onclick = async ()=>{
     const tok = getToken();
-    clearSession(); dlg.close(); clearGroups(); resaEdit = "";
+    clearSession(); dlg.close(); clearGroups(); resaEdit = ""; FILE_ID = ""; LS.del("fichier");
     FAV.resa = {}; favWrite();                      // les réservations confirmées restent dans le compte
     setRole("consultation");
     SYNC.maj = 0; SYNC.dirty = false; syncStore(); renderSyncBox();
