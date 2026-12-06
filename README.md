@@ -100,13 +100,15 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
 - **Synchronisation** : avec un compte (ami, collaborateur ou administrateur), favoris et agenda se retrouvent sur
   tous les appareils où l’on se connecte. Sans compte, ils restent sur l’appareil. Les anciens codes de
   synchronisation (`LOGE-7K4P-M2QX`) et les liens « Partager mon agenda » (`…?ag=…`, `…?agenda=…`) n’existent plus.
-- **Comparer avec un groupe** (« Comparer avec le groupe », dans Mon agenda) :
-  - le groupe au complet : tous les agendas superposés au vôtre ; chaque date indique qui l’a choisie
-    (« 3 personnes : Alice, Paul + vous »), les soirées qui réunissent le plus de monde apparaissent en tête,
-    et « Spectacles qui intéressent plusieurs personnes » croise favoris et dates de chacun ;
-  - certains membres seulement : décochez les autres dans les cases à côté du groupe ;
-  - une seule personne : « Ensemble ✓ » pour les dates communes, même spectacle à une autre date, dates proposées
-    à ajouter en un clic, et ses favoris sans date choisie.
+- **Mon agenda est rangé en blocs repliables** (le choix replié / déplié est gardé) :
+  - *Spectacles réservés* ; *Mes dates choisies* ; *Favoris sans date* ; *Intérêts des amis*.
+  - Les correspondances avec les membres de vos groupes s’affichent d’office, sans rien choisir : une étiquette par
+    groupe de personnes (« 3 personnes : Alice, Paul + vous » pour la même date, « Alice · sam. 12 déc. » pour une
+    autre date du même spectacle, « ♥ Paul » pour un favori sans date).
+  - *Intérêts des amis* : les favoris et les dates des membres de vos groupes que vous n’avez ni en favori ni dans
+    votre agenda (ceux que vous partagez figurent déjà dans les blocs précédents). Les cases à cocher, tous groupes
+    confondus, limitent la liste à certaines personnes ; les dates qu’elles ont choisies sont proposées en vert.
+- **Parcours** : une fiche ouverte depuis l’agenda se referme sur l’agenda ; depuis la page principale, sur la page.
 - **Réserver depuis l’agenda** : collaborateurs et administrateurs.
 - **Case « Réservé »** (collaborateurs et administrateurs, dans la fiche d’un spectacle et dans Mon agenda) : à cocher une fois la
   réservation réellement faite. Le bouton « Réserver » reste affiché mais devient inactif ; décocher la case le

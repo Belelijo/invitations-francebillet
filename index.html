@@ -125,7 +125,7 @@ a{color:inherit}
 .a-pass .acc-msg{margin:0 0 12px}
 .s-head{position:sticky;top:-26px;z-index:4;display:flex;align-items:center;gap:12px;margin:-26px -26px 14px;padding:20px 26px 12px;background:var(--surface)}
 .sheet-in .s-head h2{flex:1;margin:0}
-.s-head .s-close{position:static;flex-shrink:0;box-shadow:none}
+.s-head .s-close{position:static;flex-shrink:0}
 .s-block .s-actions{margin-top:4px}
 /* smartphone : les réglages occupent tout l'écran, comme l'agenda */
 @media (max-width:640px){
@@ -426,7 +426,7 @@ dialog.agenda-dlg::backdrop{background:rgba(12,10,20,.55);backdrop-filter:blur(4
 .ag-head{display:flex;align-items:center;gap:12px;padding:18px 20px 10px}
 .ag-head h2{font:800 24px/1.1 var(--font-display);margin:0;flex:1}
 .ag-head .seg{margin:0}
-.ag-head .ag-close{position:static;flex-shrink:0;box-shadow:none}
+.ag-head .ag-close{position:static;flex-shrink:0}
 .ag-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:0 20px 10px}
 .ag-tools .btn{gap:7px}
 .ag-compare{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-2)}
@@ -465,9 +465,15 @@ dialog.agenda-dlg::backdrop{background:rgba(12,10,20,.55);backdrop-filter:blur(4
 .ag-quick{display:flex;flex-wrap:wrap;gap:6px}
 .chip-d{height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font:600 12.5px var(--font-body);cursor:pointer;color:var(--ink)}
 .chip-d:hover{border-color:var(--accent);color:var(--accent)}
-.ag-reserved{background:var(--ok-soft);border:1px solid var(--ok);border-radius:16px;padding:2px 12px 6px;margin:0 0 6px}
-.ag-reserved .ag-month{color:var(--ok);margin-top:12px}
-.ag-reserved .ag-month small{font-weight:600;opacity:.8}
+/* agenda : blocs repliables, une teinte chacun */
+.ag-block[data-agb="resa"]{--tint:#16996B} .ag-block[data-agb="dates"]{--tint:#D98A0B} .ag-block[data-agb="fav"]{--tint:#D9456B} .ag-block[data-agb="amis"]{--tint:#2F6FE0}
+.ag-block > summary small{font:600 13px var(--font-body);opacity:.75}
+.ag-block .ag-month:first-of-type{margin-top:0}
+.ag-block .ag-fav{background:var(--surface)}
+.ag-block > :last-child{margin-bottom:12px}
+.ag-filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 12px;font-size:13.5px;color:var(--ink-2)}
+.chip-d.hot{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
+@media (max-width:640px){.ag-block{padding:0 10px}}
 .ag-row.top{border-color:var(--ok);box-shadow:inset 3px 0 0 var(--ok)}
 .ag-tag b{font-weight:800}
 .seg button:focus:not(:focus-visible){outline:none}
@@ -726,7 +732,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     <div class="search" id="searchBox">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <label for="q" class="sr">Rechercher un spectacle</label>
-      <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Spectacle, artiste, salle…">
+      <input id="q" name="recherche" type="search" autocomplete="off" data-lpignore="true" data-1p-ignore enterkeyhint="search" placeholder="Spectacle, artiste, salle…">
       <button class="clear" id="clearQ" type="button" aria-label="Effacer la recherche">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -785,12 +791,6 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     <h2 id="agTitle">Mon agenda</h2>
     <button class="panel-close ag-close" id="agClose" type="button" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
-  <div class="ag-tools">
-    <label class="ag-compare" id="agCompareWrap" hidden>Comparer avec le groupe
-      <select class="select" id="agCompare"></select>
-    </label>
-    <span class="ag-members" id="agMembers" hidden></span>
-  </div>
   <div class="ag-sync" id="agSync" hidden></div>
   <div class="ag-body" id="agBody"></div>
 </dialog>
@@ -816,11 +816,14 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     </div>
     <details class="a-pass" id="aPassBox">
       <summary>Changer mon mot de passe</summary>
+      <form id="aPassForm" novalidate>
+      <input type="text" id="aPassUser" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0">
       <div class="field"><label for="aPassOld">Mot de passe actuel</label><input type="password" id="aPassOld" autocomplete="current-password"></div>
       <div class="field"><label for="aPassNew">Nouveau mot de passe</label><input type="password" id="aPassNew" autocomplete="new-password"><small>8 caractères au minimum.</small></div>
       <div class="field"><label for="aPassNew2">Nouveau mot de passe, une seconde fois</label><input type="password" id="aPassNew2" autocomplete="new-password"></div>
       <p class="acc-msg" id="aPassMsg" role="status"></p>
-      <div class="sheet-actions" style="margin:0 0 14px"><button type="button" class="btn small" id="aPassSave">Changer le mot de passe</button></div>
+      <div class="sheet-actions" style="margin:0 0 14px"><button type="submit" class="btn small" id="aPassSave">Changer le mot de passe</button></div>
+      </form>
     </details>
     <div class="sheet-actions"><button type="button" class="btn small" id="aLogout">Se déconnecter</button></div>
   </div>
@@ -934,7 +937,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07c";
+const APP_VERSION = "2026-12-07d";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2124,7 +2127,7 @@ panel.addEventListener("click", e=>{
 panel.addEventListener("change", e=>{ resaEvent(e); });
 $("#panelClose").onclick = ()=>panel.close();
 panel.addEventListener("keydown", e=>{ const yt=e.target.closest?.(".yt-facade"); if(yt && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); playYouTube(yt); } });
-panel.addEventListener("close", ()=>{ $("#panelBody").innerHTML = ""; $("#bookBar").innerHTML = ""; current=null; document.title="Invitations spectacles"; try{ if(!GAS && location.hash) history.replaceState(null,"",location.pathname+location.search); }catch(e){} });
+panel.addEventListener("close", ()=>{ $("#panelBody").innerHTML = ""; $("#bookBar").innerHTML = ""; current=null; if($("#agendaDlg").open) renderAgenda(); document.title="Invitations spectacles"; try{ if(!GAS && location.hash) history.replaceState(null,"",location.pathname+location.search); }catch(e){} });
 window.addEventListener("popstate", ()=>{ if(panel.open && !location.hash) panel.close(); else openFromHash(); });
 
 $("#refreshBtn").onclick = ()=>load();
@@ -2223,7 +2226,7 @@ document.querySelectorAll(".filters").forEach(el=>{
     form.hidden = on; view.hidden = !on; $("#lError").textContent = "";
     if(on){
       $("#accountText").innerHTML = `Connecté en tant que <b>${esc(acc.login)}</b> (${ROLE_LABEL[ROLE] || ROLE}).`;
-      $("#aName").value = acc.nom || acc.login;
+      $("#aName").value = acc.nom || acc.login; $("#aPassUser").value = acc.login;
       const gs = myGroupsList().map(g=>"« " + g.nom + " »");
       $("#aGroups").textContent = gs.length ? `C’est le nom que voient les membres de ${gs.length > 1 ? "vos groupes" : "votre groupe"} ${listFr(gs)}.` : "C’est le nom que verront les membres de vos groupes.";
     }
@@ -2295,8 +2298,7 @@ document.querySelectorAll(".filters").forEach(el=>{
     }catch(err){ passMsg(err.message, "err"); }
     finally{ btn.disabled = false; }
   };
-  $("#aPassSave").onclick = savePass;
-  ["#aPassOld","#aPassNew","#aPassNew2"].forEach(s=>$(s).addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); savePass(); } }));
+  $("#aPassForm").addEventListener("submit", e=>{ e.preventDefault(); savePass(); });
   dlg.addEventListener("close", ()=>{ passReset(); passMsg(""); $("#aPassBox").open = false; });
   $("#aName").addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); saveName(); } });
 })();
@@ -2716,19 +2718,12 @@ function renderSyncBox(){
   if(syncMode() === "local" && SYNC.last){ forgetAccountData(); updateAgendaBadge(); }
   LS.del("agendasAmis"); LS.del("agView");                                   // anciens agendas reçus par lien
   $("#agendaDlg").addEventListener("click", e=>{
-    if(e.target.closest("#syncLogin")){ $("#agendaDlg").close(); $("#loginBtn").click(); }
+    if(e.target.closest("#syncLogin")) $("#loginBtn").click();      // par-dessus l'agenda : on y revient en fermant
   });
 })();
 
 /* ---------- Panneau « Mon agenda » ---------- */
-const agState = { group: "", off: new Set() };
-// Dates à venir d'une personne (f.dates : clés « onglet|date »)
-function friendEntries(f){
-  const set = new Set((f && f.dates) || []), out = [];
-  if(!set.size) return out;
-  state.shows.forEach(s=>s.upcoming.forEach((d,i)=>{ if(set.has(dKey(s, d))) out.push({ s, d, i }); }));
-  return out.sort((a,b)=>a.d.date-b.d.date);
-}
+const agState = { off: new Set(LS.get("agOff", [])), closed: new Set(LS.get("agClosed", [])) };   // amis décochés, blocs repliés
 const dayKey = d => d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
 function openAgenda(){
   renderAgenda(); renderSyncBox(); loadGroups();
@@ -2739,10 +2734,7 @@ function agendaRow(e, opts){
   const { s, d, i } = e, full = d.remaining <= 0 && !d.unknownSeats, key = dKey(s, d);
   const tags = [];
   if(opts.conflict) tags.push(`<span class="ag-tag warn" title="Autre spectacle choisi le même jour">Même jour</span>`);
-  if(opts.both) tags.push(`<span class="ag-tag ok">Ensemble ✓</span>`);
-  if(opts.friendOther) tags.push(`<span class="ag-tag info" title="Même spectacle, autre date">${esc(opts.friendName)} : ${esc(opts.friendOther)}</span>`);
-  if(opts.onlyFriend && !opts.people && opts.friendName && !opts.invitedOnly) tags.push(`<span class="ag-tag info">Choisi par ${esc(opts.friendName)}</span>`);
-  if(opts.people) tags.push(`<span class="ag-tag ${opts.count > 1 ? "ok" : "info"}" title="Qui a choisi cette date">${opts.count > 1 ? `<b>${opts.count} personnes</b> : ` : ""}${esc(opts.people)}</span>`);
+  (opts.tags || []).forEach(x=>tags.push(x));
   ((opts.invites && opts.invites.get(key)) || []).forEach(v=>tags.push(`<span class="ag-tag ok" title="Vous faites partie des participants">Réservé par ${esc(v.by)} pour vous${v.avec.length ? " et " + esc(listFr(v.avec)) : ""}</span>`));
   const seats = d.unknownSeats ? "" : `<span class="pill ${seatsClass(d.remaining)}">${esc(seatsText(d.remaining))}</span>`;
   const reserved = !opts.onlyFriend && isReserved(key);
@@ -2755,8 +2747,8 @@ function agendaRow(e, opts){
       : `<span class="ag-note">Réservation : collaborateurs</span>`;
     actions += `<button type="button" class="ag-x" data-ag-del="${esc(key)}" aria-label="Retirer de mon agenda" title="Retirer de mon agenda">×</button>`;
   }
-  const resa = opts.onlyFriend || opts.noResa ? "" : resaHTML(key);   // noResa : ligne répétée plus bas, la case n'y figure qu'une fois
-  return `<div class="ag-row${opts.onlyFriend ? " friend" : ""}${opts.conflict ? " conflict" : ""}${opts.top || reserved || opts.invitedOnly ? " top" : ""}${resa ? " has-resa" : ""}">
+  const resa = opts.onlyFriend ? "" : resaHTML(key);
+  return `<div class="ag-row${opts.onlyFriend ? " friend" : ""}${opts.conflict ? " conflict" : ""}${reserved || opts.invitedOnly ? " top" : ""}${resa ? " has-resa" : ""}">
     <span class="ag-date"><small>${esc(fmt.dow.format(d.date).replace(".",""))}</small><b>${d.date.getDate()}</b><small>${esc(fmt.mon.format(d.date).replace(".",""))}</small></span>
     <button type="button" class="ag-main" data-ag-open="${esc(s.id)}" data-i="${i}">
       <strong>${esc(s.display.title)}</strong>
@@ -2767,161 +2759,107 @@ function agendaRow(e, opts){
   </div>`;
 }
 function renderAgenda(){
-  const body = $("#agBody"), me = myLogin();
+  const body = $("#agBody");
   /* Spectacles réservés : mes dates cochées « Réservé » et celles qu'un membre de mes groupes a réservées pour moi.
-     Elles ont leur propre section et sortent de mes dates choisies comme des comparaisons. */
+     Elles ont leur propre bloc et sortent de mes dates choisies comme des souhaits des amis. */
   const inv = invites(), allMine = myEntries();
   const R = new Set(inv.keys()); allMine.forEach(e=>{ const k = dKey(e.s, e.d); if(isReserved(k)) R.add(k); });
   const reserved = [];
   if(R.size) state.shows.forEach(s=>s.upcoming.forEach((d,i)=>{ const k = dKey(s, d); if(R.has(k)) reserved.push({ s, d, i, own: FAV.dates.has(k) }); }));
   reserved.sort((a,b)=>a.d.date - b.d.date);
-  agReservedShows = new Set(reserved.map(e=>e.s.id));
+  const reservedShows = new Set(reserved.map(e=>e.s.id));
   const mine = allMine.filter(e=>!R.has(dKey(e.s, e.d)));
   // conflits : plusieurs de mes dates (choisies ou réservées) le même jour
   const perDay = {}; mine.concat(reserved).forEach(e=>{ const k = dayKey(e.d.date); perDay[k] = (perDay[k] || 0) + 1; });
-  const reservedHTML = reserved.length ? `<section class="ag-reserved"><h3 class="ag-month">Spectacles réservés <small>(${reserved.length})</small></h3>` +
-    reserved.map(e=>agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, onlyFriend: !e.own, invitedOnly: !e.own, noAdd: true })).join("") + `</section>` : "";
-  // comparaison : un groupe au complet, ou certains de ses membres
-  const groups = myGroupsList();
-  if(agState.group && !groups.some(g=>g.id === agState.group)){ agState.group = ""; agState.off = new Set(); }
-  $("#agCompareWrap").hidden = !groups.length;
-  $("#agCompare").innerHTML = `<option value="">— personne —</option>` + groups.map(g=>
-    `<option value="${esc(g.id)}">${esc(g.nom)} (${plural(g.membres.filter(m=>m.login !== me).length, "personne", "personnes")})</option>`).join("");
-  $("#agCompare").value = agState.group;
-  const grp = groups.find(g=>g.id === agState.group) || null;
-  const others = grp ? grp.membres.filter(m=>m.login !== me) : [];
-  const all = {}; others.forEach(m=>{ all[m.login] = { n: m.nom || m.login, dates: (m.dates || []).filter(k=>!R.has(k)), shows: m.shows || [], t: m.maj || 0 }; });
-  const dn = displayNames(all);
-  const box = $("#agMembers"); box.hidden = others.length < 2;
-  box.innerHTML = others.length < 2 ? "" : others.map(m=>`<label class="mchip"><input type="checkbox" data-agm="${esc(m.login)}"${agState.off.has(m.login) ? "" : " checked"}>${esc(dn[m.login])}</label>`).join("");
-  const fr = {}; Object.keys(all).forEach(id=>{ if(!agState.off.has(id)) fr[id] = all[id]; });
-  const fids = Object.keys(fr);
-  if(fids.length >= 2){ renderGroupAgenda(body, mine, fr, fids, grp, inv, perDay, reserved, reservedHTML); return; }
-  const friend = fids.length ? Object.assign({}, fr[fids[0]], { n: dn[fids[0]] }) : null;
-  const theirs = friend ? friendEntries(friend) : [];
-  const mineKeys = new Set(mine.map(e=>dKey(e.s, e.d)));
-  const theirKeys = new Set(theirs.map(e=>dKey(e.s, e.d)));
+  // les personnes de mes groupes, tous groupes confondus
+  const friends = agFriends(R), allIds = Object.keys(friends);
+  [...agState.off].forEach(id=>{ if(!friends[id] && allIds.length) agState.off.delete(id); });
+  const block = (id, title, n, inner) => `<details class="s-block ag-block" data-agb="${id}"${agState.closed.has(id) ? "" : " open"}><summary>${title}${n == null ? "" : ` <small>(${n})</small>`}</summary>${inner}</details>`;
   let html = "";
-  if(friend){
-    const both = mine.filter(e=>theirKeys.has(dKey(e.s, e.d))).length;
-    const fresh = friend.t ? `agenda modifié le ${esc(fmt.short.format(new Date(friend.t)))} à ${esc(fmt.time.format(new Date(friend.t)))}` : "agenda encore vide";
-    html += `<p class="ag-summary">Comparaison avec <b>${esc(friend.n)}</b> (groupe « ${esc(grp.nom)} », ${fresh}) : <b>${plural(both, "date en commun", "dates en commun")}</b>, ${plural(theirs.filter(e=>!mineKeys.has(dKey(e.s,e.d))).length, "date proposée", "dates proposées")} par ${esc(friend.n)}${/\.$/.test(friend.n) ? "" : "."}</p>`;
-  }
-  html += reservedHTML;
-  if(!mine.length && !theirs.length && !reserved.length){
-    html += `<div class="ag-empty"><b>Votre agenda est vide.</b><p>Dans la fiche d’un spectacle, touchez ${CAL_PLUS} à côté d’une date pour l’ajouter ici. Le ${HEART} d’une carte met un spectacle en favori.</p></div>`;
-  } else {
-    // liste : mes dates et celles de la personne comparée qui ne sont pas dans mon agenda (hors spectacles réservés)
-    const rows = mine.map(e=>({ e, mine:true }))
-      .concat(theirs.filter(e=>!mineKeys.has(dKey(e.s,e.d))).map(e=>({ e, mine:false })))
-      .sort((a,b)=>a.e.d.date - b.e.d.date);
-    let month = "";
-    rows.forEach(({ e, mine: isMine })=>{
-      const m = cap(fmt.monLong.format(e.d.date)) + " " + e.d.date.getFullYear();
-      if(m !== month){ html += `<h3 class="ag-month">${esc(m)}</h3>`; month = m; }
-      const opts = { friendName: friend ? friend.n : "", invites: inv };
-      if(isMine){
-        opts.conflict = perDay[dayKey(e.d.date)] > 1;
-        if(friend){
-          if(theirKeys.has(dKey(e.s, e.d))) opts.both = true;
-          else { const o = theirs.find(t=>t.s.id === e.s.id); if(o) opts.friendOther = fmt.short.format(o.d.date); }
-        }
-      } else opts.onlyFriend = true;
-      html += agendaRow(e, opts);
-    });
-  }
-  // favoris de la personne comparée, sans date choisie (vue Liste)
-  if(friend) html += friendFavHTML(friend, friend.n);
-  // favoris sans date retenue
-  const favNoDate = state.shows.filter(sh=>FAV.shows.has(sh.id) && !agendaCountFor(sh));
-  if(favNoDate.length){
-    html += `<h3 class="ag-month">Favoris sans date choisie</h3>` + favNoDate.map(sh=>{
-      const next = sh.upcoming.slice(0, 4);
-      return `<div class="ag-fav"><button type="button" class="ag-main" data-ag-open="${esc(sh.id)}" data-i="0"><strong>${esc(sh.display.title)}</strong><span>${esc(sh.display.venue || "")}</span></button>
-        <span class="ag-quick">${next.map(d=>`<button type="button" class="chip-d" data-ag-add="${esc(dKey(sh,d))}" title="Ajouter à mon agenda">+ ${d.date.getDate()} ${esc(fmt.mon.format(d.date).replace(".",""))}${d.hasTime ? " " + esc(timeLabel(d.date,true)) : ""}</button>`).join("")}</span></div>`;
-    }).join("");
-  }
-  body.innerHTML = html;
-}
-/* ---------- Spectacles qui intéressent (favoris et dates des membres du groupe) ---------- */
-const upcomingShow = sid => state.shows.find(x=>x.id === sid && x.upcoming.length);
-let agReservedShows = new Set();            // spectacles déjà réservés (par moi ou pour moi) : hors des comparaisons
-function myDatesFor(sh){ return sh.upcoming.filter(d=>inAgenda(sh, d)); }
-function interestRow(sh, tags){
-  const mineD = myDatesFor(sh);
-  if(mineD.length) tags = tags.concat(`<span class="ag-tag mine">Vous : ${mineD.slice(0, 2).map(d=>esc(fmt.short.format(d.date))).join(", ")}${mineD.length > 2 ? "…" : ""}</span>`);
-  const next = sh.upcoming.filter(d=>!inAgenda(sh, d)).slice(0, 4);
-  return `<div class="ag-fav"><button type="button" class="ag-main" data-ag-open="${esc(sh.id)}" data-i="0"><strong>${esc(sh.display.title)}</strong><span>${esc(sh.display.venue || "")}</span>${tags.length ? `<span class="ag-tags">${tags.join("")}</span>` : ""}</button>
-    <span class="ag-quick">${next.map(d=>`<button type="button" class="chip-d" data-ag-add="${esc(dKey(sh,d))}" title="Ajouter à mon agenda">+ ${d.date.getDate()} ${esc(fmt.mon.format(d.date).replace(".",""))}${d.hasTime ? " " + esc(timeLabel(d.date,true)) : ""}</button>`).join("")}</span></div>`;
-}
-// Comparaison avec une personne : ses favoris pour lesquels elle n'a pas encore choisi de date
-function friendFavHTML(f, name){
-  if(!f) return "";
-  const dated = new Set(friendEntries(f).map(e=>e.s.id));
-  const list = (f.shows || []).filter(sid=>!dated.has(sid) && !agReservedShows.has(sid)).map(upcomingShow).filter(Boolean)
-    .sort((a,b)=>(FAV.shows.has(b.id) - FAV.shows.has(a.id)) || a.display.title.localeCompare(b.display.title, "fr"));
-  if(!list.length) return "";
-  return `<h3 class="ag-month">Spectacles qui intéressent ${esc(name)}, sans date choisie</h3>` +
-    list.map(sh=>interestRow(sh, FAV.shows.has(sh.id) ? [`<span class="ag-tag ok">♥ vous aussi</span>`] : [])).join("");
-}
-// Vue à plusieurs : spectacles qui intéressent plusieurs personnes (favori ou date choisie)
-function sharedInterests(fr, dn){
-  const map = new Map();
-  const add = (sid, who) => { if(agReservedShows.has(sid) || !upcomingShow(sid)) return; if(!map.has(sid)) map.set(sid, { names:new Set(), me:false }); const g = map.get(sid); who === null ? g.me = true : g.names.add(who); };
-  FAV.shows.forEach(sid=>add(sid, null));
-  state.shows.forEach(sh=>{ if(agendaCountFor(sh)) add(sh.id, null); });
-  Object.keys(fr).forEach(id=>{ (fr[id].shows || []).forEach(sid=>add(sid, dn[id])); friendEntries(fr[id]).forEach(e=>add(e.s.id, dn[id])); });
-  return [...map.entries()].map(([sid, g])=>({ sh: upcomingShow(sid), names:[...g.names], me:g.me, count: g.names.size + (g.me ? 1 : 0) }))
-    .filter(x=>x.count >= 2).sort((a,b)=>b.count - a.count || a.sh.display.title.localeCompare(b.sh.display.title, "fr"));
-}
 
-/* ---------- Vue à plusieurs : les agendas des membres choisis superposés au mien ---------- */
-function groupEntries(mine, fr){
-  const map = new Map();
-  const add = (e, name) => {
-    const k = dKey(e.s, e.d);
-    if(!map.has(k)) map.set(k, { e, people:[], mine:false });
-    const g = map.get(k);
-    if(name === null) g.mine = true; else if(!g.people.includes(name)) g.people.push(name);
-  };
-  mine.forEach(e=>add(e, null));
-  const dn = displayNames(fr);
-  Object.keys(fr).forEach(id=>friendEntries(fr[id]).forEach(e=>add(e, dn[id])));
-  return [...map.values()].map(g=>Object.assign(g, { count: g.people.length + (g.mine ? 1 : 0),
-    who: g.people.join(", ") + (g.mine ? (g.people.length ? " + vous" : "vous") : "") }));
-}
-function renderGroupAgenda(body, mine, fr, fids, grp, inv, perDay, reserved, reservedHTML){
-  const groups = groupEntries(mine, fr);
-  const best = groups.filter(g=>g.count >= 2).sort((a,b)=>b.count - a.count || a.e.d.date - b.e.d.date);
-  const dnG = displayNames(fr), names = fids.map(id=>dnG[id]);
-  // « d’Alice, de Paul et de Léa » : élision devant une voyelle ou un h
-  const deN = n => (/^[aeiouyhàâäéèêëîïôöûüÿ]/i.test(n) ? "d’" : "de ") + "<b>" + esc(n) + "</b>";
-  const who = names.length > 1 ? names.slice(0, -1).map(deN).join(", ") + " et " + deN(names[names.length - 1]) : deN(names[0] || "");
-  const envies = sharedInterests(fr, dnG);
-  let html = `<p class="ag-summary">Groupe « ${esc(grp.nom)} » : agendas ${who} superposés au vôtre. <b>${plural(best.length, "soirée réunit", "soirées réunissent")} au moins deux personnes</b>${envies.length ? `, et <b>${plural(envies.length, "spectacle intéresse", "spectacles intéressent")} plusieurs personnes</b>` : ""}.</p>`;
-  const rowOf = (g, top) => agendaRow(g.e, { people: g.who, count: g.count, onlyFriend: !g.mine, top, noResa: top, invites: inv,
-    conflict: g.mine && perDay[dayKey(g.e.d.date)] > 1, friendName: g.people[0] || "" });
-  html += reservedHTML;
-  if(!groups.length && !envies.length && !reserved.length){
-    html += `<div class="ag-empty"><b>Aucune date pour l’instant.</b><p>Ni vous ni les membres choisis n’avez de date à venir.</p></div>`;
-  } else {
-    if(best.length){
-      html += `<h3 class="ag-month">Les soirées qui réunissent le plus de monde</h3>` + best.slice(0, 5).map(g=>rowOf(g, true)).join("");
-    }
-    if(envies.length){
-      html += `<h3 class="ag-month">Spectacles qui intéressent plusieurs personnes</h3>` + envies.map(x=>{
-        const who = x.names.join(", ") + (x.me ? (x.names.length ? " + vous" : "vous") : "");
-        return interestRow(x.sh, [`<span class="ag-tag ok"><b>${x.count} personnes</b> : ${esc(who)}</span>`]);
-      }).join("");
-    }
-    let month = "";
-    groups.sort((a,b)=>a.e.d.date - b.e.d.date).forEach(g=>{
-      const m = cap(fmt.monLong.format(g.e.d.date)) + " " + g.e.d.date.getFullYear();
-      if(m !== month){ html += `<h3 class="ag-month">${esc(m)}</h3>`; month = m; }
-      html += rowOf(g, false);
+  // 1. Spectacles réservés
+  if(reserved.length) html += block("resa", "Spectacles réservés", reserved.length,
+    reserved.map(e=>agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, onlyFriend: !e.own, invitedOnly: !e.own, noAdd: true })).join(""));
+
+  // 2. Mes dates choisies : les correspondances avec les amis sont signalées d'office, une étiquette par groupe de personnes
+  if(mine.length){
+    let inner = "", month = "";
+    mine.forEach(e=>{
+      const m = cap(fmt.monLong.format(e.d.date)) + " " + e.d.date.getFullYear();
+      if(m !== month){ inner += `<h3 class="ag-month">${esc(m)}</h3>`; month = m; }
+      const key = dKey(e.s, e.d), it = agInterest(e.s, friends, allIds), same = it.byDate.get(key), tags = [];
+      if(same) tags.push(`<span class="ag-tag ok" title="Même date que vous">${agPeople(same.names, true)}</span>`);
+      inner += agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, tags: tags.concat(agTags(it, key)) });
     });
+    html += block("dates", "Mes dates choisies", mine.length, inner);
   }
+
+  // 3. Mes favoris sans date : avec ceux des amis qui les partagent
+  const favNoDate = state.shows.filter(sh=>FAV.shows.has(sh.id) && sh.upcoming.length && !agendaCountFor(sh) && !reservedShows.has(sh.id));
+  if(favNoDate.length) html += block("fav", "Favoris sans date", favNoDate.length,
+    favNoDate.map(sh=>{ const it = agInterest(sh, friends, allIds); return agShowRow(sh, agTags(it, ""), it); }).join(""));
+
+  // 4. Intérêts des amis : leurs favoris et leurs dates que je n'ai ni en favori, ni dans mon agenda
+  if(allIds.length){
+    const ids = allIds.filter(id=>!agState.off.has(id));
+    const rows = state.shows.filter(sh=>sh.upcoming.length && !FAV.shows.has(sh.id) && !agendaCountFor(sh) && !reservedShows.has(sh.id))
+      .map(sh=>({ sh, it: agInterest(sh, friends, ids) })).filter(x=>x.it.count)
+      .sort((a,b)=>b.it.count - a.it.count || a.sh.display.title.localeCompare(b.sh.display.title, "fr"));
+    const chips = allIds.length > 1 ? `<div class="ag-filter"><span>Afficher les souhaits de :</span><span class="ag-members">${allIds.map(id=>
+      `<label class="mchip"><input type="checkbox" data-agm="${esc(id)}"${agState.off.has(id) ? "" : " checked"}>${esc(friends[id].n)}</label>`).join("")}</span></div>` : "";
+    const none = !ids.length ? "Cochez au moins une personne pour voir ses souhaits."
+      : "Rien de plus pour l’instant : les souhaits que vous partagez déjà figurent dans les blocs précédents.";
+    html += block("amis", "Intérêts des amis", rows.length, chips +
+      (rows.length ? rows.map(x=>agShowRow(x.sh, agTags(x.it, ""), x.it)).join("") : `<p class="s-note">${none}</p>`));
+  }
+
+  if(!reserved.length && !mine.length && !favNoDate.length)
+    html = `<div class="ag-empty"><b>Votre agenda est vide.</b><p>Dans la fiche d’un spectacle, touchez ${CAL_PLUS} à côté d’une date pour l’ajouter ici. Le ${HEART} d’une carte met un spectacle en favori.</p></div>` + html;
   body.innerHTML = html;
+}
+/* ---------- Amis : les personnes de mes groupes, leurs favoris et leurs dates ---------- */
+const upcomingShow = sid => state.shows.find(x=>x.id === sid && x.upcoming.length);
+// identifiant → { n, dates, shows } ; R : dates déjà réservées (par moi ou pour moi), laissées de côté
+function agFriends(R){
+  const me = myLogin(), out = {};
+  myGroupsList().forEach(g=>g.membres.forEach(m=>{
+    if(m.login !== me && !out[m.login]) out[m.login] = { n: m.nom || m.login, dates: new Set((m.dates || []).filter(k=>!R.has(k))), shows: new Set(m.shows || []) };
+  }));
+  const dn = displayNames(out);
+  Object.keys(out).forEach(id=>{ out[id].n = dn[id]; });
+  return out;
+}
+// Qui s'intéresse à un spectacle : par date choisie, ou en favori sans date
+function agInterest(sh, friends, ids){
+  const byDate = new Map(), favOnly = []; let count = 0;
+  ids.forEach(id=>{
+    const f = friends[id]; let dated = false;
+    sh.upcoming.forEach(d=>{
+      const k = dKey(sh, d); if(!f.dates.has(k)) return;
+      dated = true; if(!byDate.has(k)) byDate.set(k, { d, names: [] }); byDate.get(k).names.push(f.n);
+    });
+    if(dated || f.shows.has(sh.id)){ count++; if(!dated) favOnly.push(f.n); }
+  });
+  return { byDate, favOnly, count };
+}
+const agPeople = (names, me) => { const n = names.length + (me ? 1 : 0); return (n > 1 ? `<b>${n} personnes</b> : ` : "") + esc(names.join(", ")) + (me ? " + vous" : ""); };
+// Une étiquette par groupe de personnes : ceux qui ont choisi telle date, puis ceux qui l'ont en favori sans date
+function agTags(it, skipKey){
+  const tags = [];
+  [...it.byDate.entries()].sort((a,b)=>a[1].d.date - b[1].d.date).forEach(([k, g])=>{
+    if(k === skipKey) return;
+    tags.push(`<span class="ag-tag info" title="${skipKey ? "Même spectacle, autre date" : "Date choisie"}">${agPeople(g.names, false)} · ${esc(fmt.short.format(g.d.date))}</span>`);
+  });
+  if(it.favOnly.length) tags.push(`<span class="ag-tag info" title="En favori, sans date choisie">♥ ${agPeople(it.favOnly, false)}</span>`);
+  return tags;
+}
+// Ligne d'un spectacle sans date choisie : les dates retenues par les amis sont proposées en premier
+function agShowRow(sh, tags, it){
+  const hot = new Set([...it.byDate.values()].map(g=>g.d));
+  const free = sh.upcoming.filter(d=>!inAgenda(sh, d));
+  const picks = free.filter(d=>hot.has(d)).concat(free.filter(d=>!hot.has(d)).slice(0, Math.max(0, 4 - hot.size))).sort((a,b)=>a.date - b.date);
+  return `<div class="ag-fav"><button type="button" class="ag-main" data-ag-open="${esc(sh.id)}" data-i="0"><strong>${esc(sh.display.title)}</strong><span>${esc(sh.display.venue || "")}</span>${tags.length ? `<span class="ag-tags">${tags.join("")}</span>` : ""}</button>
+    <span class="ag-quick">${picks.map(d=>`<button type="button" class="chip-d${hot.has(d) ? " hot" : ""}" data-ag-add="${esc(dKey(sh,d))}" title="${hot.has(d) ? "Date choisie par un ami : l’ajouter à mon agenda" : "Ajouter à mon agenda"}">+ ${d.date.getDate()} ${esc(fmt.mon.format(d.date).replace(".",""))}${d.hasTime ? " " + esc(timeLabel(d.date,true)) : ""}</button>`).join("")}</span></div>`;
 }
 (function initAgenda(){
   const dlg = $("#agendaDlg");
@@ -2933,14 +2871,19 @@ function renderGroupAgenda(body, mine, fr, fids, grp, inv, perDay, reserved, res
     const del = e.target.closest("[data-ag-del]"); if(del){ FAV.dates.delete(del.dataset.agDel); delete FAV.resa[del.dataset.agDel]; favSave(); renderAgenda(); render(); return; }
     const add = e.target.closest("[data-ag-add]"); if(add){ FAV.dates.add(add.dataset.agAdd); favSave(); renderAgenda(); render(); toast("Ajouté à votre agenda."); return; }
     const bk = e.target.closest("[data-ag-book]"); if(bk){ const sh = state.shows.find(x=>x.id === bk.dataset.agBook); if(sh) bookFor(sh, +bk.dataset.i); return; }
-    const op = e.target.closest("[data-ag-open]"); if(op){ dlg.close(); openShow(op.dataset.agOpen, +op.dataset.i); return; }
+    // la fiche s'ouvre par-dessus l'agenda : la fermer ramène ici
+    const op = e.target.closest("[data-ag-open]"); if(op){ openShow(op.dataset.agOpen, +op.dataset.i); return; }
   });
   dlg.addEventListener("change", e=>{
     if(resaEvent(e)) return;
     const m = e.target.closest("[data-agm]");
-    if(m){ m.checked ? agState.off.delete(m.dataset.agm) : agState.off.add(m.dataset.agm); renderAgenda(); }
+    if(m){ m.checked ? agState.off.delete(m.dataset.agm) : agState.off.add(m.dataset.agm); LS.set("agOff", [...agState.off]); renderAgenda(); }
   });
-  $("#agCompare").addEventListener("change", e=>{ agState.group = e.target.value; agState.off = new Set(); renderAgenda(); });
+  // blocs repliés ou dépliés : le choix est gardé
+  dlg.addEventListener("toggle", e=>{
+    const b = e.target; if(!b.matches || !b.matches(".ag-block")) return;
+    b.open ? agState.closed.delete(b.dataset.agb) : agState.closed.add(b.dataset.agb); LS.set("agClosed", [...agState.closed]);
+  }, true);
   // ♥ des cartes
   $("#main").addEventListener("click", e=>{
     const b = e.target.closest("[data-fav]"); if(!b) return;
