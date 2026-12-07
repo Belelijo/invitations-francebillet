@@ -548,6 +548,15 @@ button.tag{border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
 button.tag:hover{filter:brightness(.95)}
 .guess{font-size:12.5px;color:var(--ink-2);align-self:center}
 .card .meta b{color:var(--ink);font-weight:600}
+.c-dates{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:7px}
+.c-dates i{font:700 11px var(--font-body);font-style:normal;color:var(--ink-2);text-transform:uppercase;letter-spacing:.02em}
+.c-dates .dd + i{margin-left:5px}
+.dd{min-width:24px;height:24px;padding:0 5px;border-radius:8px;display:inline-grid;place-items:center;font:600 12.5px var(--font-body);background:var(--ok-soft);color:var(--ok)}
+.dd.low{background:var(--warn-soft);color:var(--warn)}
+.dd.full{background:var(--full-soft);color:var(--full);text-decoration:line-through}
+.dd.mine{box-shadow:inset 0 0 0 2px var(--gold-bg)}
+.dd.more{background:none;color:var(--ink-2);padding:0 2px}
+.card .dd:not(.more):hover{filter:brightness(.93)}
 
 /* generated cover */
 .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:14px 14px 46px;color:#fff;
@@ -940,7 +949,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07e";
+const APP_VERSION = "2026-12-07f";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -1644,6 +1653,20 @@ function imgFail(el){
 }
 window.imgFail = imgFail;
 
+/* Toutes les dates d'un spectacle sous son affiche : une pastille par date, regroupées par mois.
+   Vert : des places ; orange : 3 places ou moins ; gris barré : complet ; cerclé d'or : dans mon agenda. */
+function datesStrip(show, rd){
+  const MAX = 14; let month = "", h = "";
+  rd.slice(0, MAX).forEach(d=>{
+    const m = fmt.mon.format(d.date).replace(".", "");
+    if(m !== month){ h += `<i>${esc(m)}</i>`; month = m; }
+    const full = !hasSeats(d), mine = inAgenda(show, d);
+    const tip = cap(fmt.short.format(d.date)) + (d.hasTime ? ", " + timeLabel(d.date, true) : "") + " : " + (d.unknownSeats ? "places non précisées" : seatsText(d.remaining)) + (mine ? " (dans mon agenda)" : "");
+    h += `<span class="dd${full ? " full" : !d.unknownSeats && d.remaining <= 3 ? " low" : ""}${mine ? " mine" : ""}" data-di="${show.upcoming.indexOf(d)}" title="${esc(tip)}">${d.date.getDate()}</span>`;
+  });
+  if(rd.length > MAX) h += `<span class="dd more" title="${plural(rd.length - MAX, "autre date", "autres dates")}">+${rd.length - MAX}</span>`;
+  return `<div class="c-dates" aria-label="${plural(rd.length, "date", "dates")}">${h}</div>`;
+}
 function cardHTML(show){
   const rd = relevantDates(show);
   const full = !rd.some(hasSeats);
@@ -1657,7 +1680,7 @@ function cardHTML(show){
     <div class="poster">${posterHTML(show)}${next.unknownSeats?"":`<span class="seats ${seatsClass(next.remaining)}">${next.remaining>0?seatsText(next.remaining)+" le "+next.date.getDate()+" "+fmt.mon.format(next.date):"Complet"}</span>`}</div>
     <div><h3>${esc(show.display.title)}</h3>
     <div class="c-tags">${esc([...show.display.cats, ...show.display.tags].slice(0,3).join(", "))}${show.display.guessed?" ?":""}</div>
-    <div class="meta">${show.display.venue?esc(show.display.venue)+"<br>":""}<b>${esc(when)}</b>${rd.length>1?` et ${rd.length-1} autre${rd.length>2?"s":""} date${rd.length>2?"s":""}`:""}</div></div>
+    <div class="meta">${show.display.venue?esc(show.display.venue)+"<br>":""}<b>${esc(when)}</b></div>${rd.length > 1 ? datesStrip(show, rd) : ""}</div>
   </button></div>`;
 }
 
@@ -2096,7 +2119,8 @@ $("#when").onchange = e=>{ state.when=e.target.value; $("#exactDate").hidden = s
 $("#exactDate").onchange = e=>{ state.exact=e.target.value; render(); };
 $("#sort").onchange = e=>{ state.sort=e.target.value; render(); };
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ state.view=b.dataset.view; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed", x===b)); render(); });
-$("#main").addEventListener("click", e=>{ const c=e.target.closest(".card[data-id]"); if(c) openShow(c.dataset.id); });
+// une pastille de date ouvre la fiche sur cette date
+$("#main").addEventListener("click", e=>{ const c=e.target.closest(".card[data-id]"); if(!c) return; const di=e.target.closest("[data-di]"); di ? openShow(c.dataset.id, +di.dataset.di) : openShow(c.dataset.id); });
 $("#ribbon").addEventListener("click", e=>{ const c=e.target.closest(".up-item"); if(c) openShow(c.dataset.id, c.dataset.date); });
 $("#ribbon").addEventListener("scroll", e=>{ const ul=e.currentTarget; ul.classList.toggle("at-end", ul.scrollTop + ul.clientHeight >= ul.scrollHeight - 4); }, { passive:true });
 window.addEventListener("resize", ()=>{ const ul=$("#ribbon"); ul.classList.toggle("scrollable", ul.scrollHeight > ul.clientHeight + 4); });
