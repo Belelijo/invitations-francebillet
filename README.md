@@ -123,6 +123,9 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
   - Les autres membres du groupe voient eux aussi la réservation dès que des participants sont indiqués : étiquette
     verte « Réservé par … avec … » sur le spectacle, dans *Intérêts des amis*, ou dans *Mes dates choisies* /
     *Favoris sans date* s’ils s’y intéressent déjà. Sans participants, la date reste une simple date choisie.
+  - Si les participants appartiennent à un autre groupe (la personne qui réserve est dans les groupes A et B, et y va
+    avec des membres de B), les membres de A voient « Réservé par … », sans les noms : le service ne leur transmet
+    que le nombre de ces participants.
 - Les données sont rangées par le service dans un fichier Google dédié, créé automatiquement
   (« Invitations spectacles – agendas »), sans toucher au fichier des invitations.
 

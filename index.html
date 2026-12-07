@@ -2907,7 +2907,8 @@ function agFriends(R){
     // ses réservations confirmées dont les participants sont indiqués et dont je ne fais pas partie
     // (celles où je figure sont dans « Spectacles réservés ») : date → identifiants des participants
     out[m.login] = { n: m.nom || m.login, dates: new Set((m.dates || []).filter(k=>!R.has(k))), shows: new Set(m.shows || []), resa: new Map() };
-    Object.keys(m.resa || {}).forEach(k=>{ const avec = (m.resa[k] || {}).avec || []; if(avec.length && !avec.includes(me)) all.push({ k, by: m.login, avec }); });
+    // « autres » : participants d'un autre groupe, que je ne côtoie pas (le service ne transmet que leur nombre)
+    Object.keys(m.resa || {}).forEach(k=>{ const r = m.resa[k] || {}, avec = r.avec || []; if((avec.length || +r.autres > 0) && !avec.includes(me)) all.push({ k, by: m.login, avec }); });
   }));
   const dn = displayNames(out);
   Object.keys(out).forEach(id=>{ out[id].n = dn[id]; });
@@ -2942,7 +2943,7 @@ function agTags(it, skipKey){
   const tags = [];
   [...it.byDate.entries()].sort((a,b)=>a[1].d.date - b[1].d.date).forEach(([k, g])=>{
     // réservation confirmée par un membre de mes groupes, avec ses participants
-    g.resa.forEach(r=>tags.push(`<span class="ag-tag ok" title="Réservation confirmée par un membre de vos groupes">Réservé par ${esc(r.by)} avec ${esc(listFr(r.avec))}${k === skipKey ? "" : " · " + esc(fmt.short.format(g.d.date))}</span>`));
+    g.resa.forEach(r=>tags.push(`<span class="ag-tag ok" title="Réservation confirmée par un membre de vos groupes">Réservé par ${esc(r.by)}${r.avec.length ? " avec " + esc(listFr(r.avec)) : ""}${k === skipKey ? "" : " · " + esc(fmt.short.format(g.d.date))}</span>`));
     if(k === skipKey || !g.names.length) return;
     tags.push(`<span class="ag-tag info" title="${skipKey ? "Même spectacle, autre date" : "Date choisie"}">${agPeople(g.names, false)} · ${esc(fmt.short.format(g.d.date))}</span>`);
   });

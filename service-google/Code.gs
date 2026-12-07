@@ -15,7 +15,7 @@ const SHEET_ID = "A-REMPLACER";
 // ⚙ Adresse de votre site web (ex. "https://invitations-francebillet.netlify.app"), sans « / » final.
 // Facultative : affichée par liensAcces et sur la page du service ; le site fonctionne même si elle reste vide.
 const APP_URL = "https://belelijo.github.io/invitations-francebillet";
-const SCRIPT_VERSION = "2026-12-07b";   // affichée par le diagnostic de l'appli
+const SCRIPT_VERSION = "2026-12-07c";   // affichée par le diagnostic de l'appli
 let TRACE = null;                        // journal des requêtes en mode diagnostic
 // Une requête en échec (site injoignable, délai…) ne doit jamais faire échouer tout le lot
 const FAILED = { getResponseCode: () => 0, getContentText: () => "", getHeaders: () => ({}), getBlob: () => ({ getBytes: () => [] }) };
@@ -316,7 +316,8 @@ function dropFromGroups(login) {             // compte supprimé : retiré de se
   });
 }
 /* Mes groupes, avec les favoris, l'agenda et les réservations de chaque membre.
-   Dans une réservation, seuls les participants que je côtoie dans un de mes groupes me sont transmis. */
+   Dans une réservation, seuls les participants que je côtoie dans un de mes groupes me sont transmis ;
+   pour les autres, je ne reçois que leur nombre (la réservation s'affiche alors sans leurs noms). */
 function myGroups(p) {
   const se = sessionOf(p.jeton);
   if (!se) throw new Error("Connectez-vous pour voir vos groupes.");
@@ -336,7 +337,11 @@ function myGroups(p) {
   const member = l => {
     const a = accounts[l], doc = docs[l] || { d: {}, maj: 0 }, resa = {};
     const src = canReserve(a.role) ? cleanResa(doc.d.resa) : {};
-    Object.keys(src).forEach(k => { resa[k] = { avec: src[k].avec.filter(x => visible[x]), t: src[k].t }; });
+    // « autres » : nombre de participants que je ne côtoie dans aucun groupe (leurs noms ne sont pas transmis)
+    Object.keys(src).forEach(k => {
+      const vis = src[k].avec.filter(x => visible[x]);
+      resa[k] = { avec: vis, autres: src[k].avec.filter(x => accounts[x] && !visible[x]).length, t: src[k].t };
+    });
     return { login: l, nom: nameOf(a), role: normRole(a.role), moi: l === se.login, shows: (doc.d.shows || []).map(String), dates: (doc.d.dates || []).map(String), resa: resa, maj: doc.maj };
   };
   return { moi: { login: se.login, nom: se.nom, role: se.role }, groupes: mine.map(g => ({ id: g.id, nom: g.nom, membres: g.membres.map(member) })) };
