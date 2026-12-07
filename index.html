@@ -182,7 +182,11 @@ details.s-fold{display:block}
 .acc-pwbox{grid-column:1/-1;display:flex;gap:8px}
 .acc-pwbox input,.acc-add input{flex:1;min-width:0;height:38px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);padding:0 10px;font-size:14px}
 .acc-add{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.acc-add .btn{width:100%}
+.acc-add .btn{width:auto}
+.acc-add-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.acc-link.blue{color:#2563eb}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .acc-link.blue{color:#7fb0ff}}
+:root[data-theme="dark"] .acc-link.blue{color:#7fb0ff}
 .acc-add .select{height:38px;font-size:13px}
 .acc-link{border:0;background:none;color:var(--accent);font:600 13px var(--font-body);padding:4px 0;cursor:pointer}
 .acc-msg{min-height:1.2em;margin:4px 0 0;font-size:13.5px;font-weight:600}
@@ -844,9 +848,9 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
         <input type="text" id="accNewPass" placeholder="mot de passe (8 caractères min.)" autocomplete="new-password" spellcheck="false" aria-label="Mot de passe du nouveau compte">
         <input type="text" id="accNewName" maxlength="40" placeholder="nom affiché (ex. Marie D.), facultatif" autocomplete="off" spellcheck="false" aria-label="Nom affiché du nouveau compte">
         <select class="select" id="accNewRole" aria-label="Mode du nouveau compte"><option value="ami">Ami</option><option value="collaborateur">Collaborateur</option><option value="admin">Administrateur</option></select>
-        <button type="button" class="btn small" id="accAdd">Ajouter</button>
+        <div class="acc-add-row"><button type="button" class="acc-link blue" id="accGen">Proposer un mot de passe</button><button type="button" class="btn small" id="accAdd">Ajouter</button></div>
       </div>
-      <div><button type="button" class="acc-link" id="accGen">Proposer un mot de passe</button></div>
+      <p class="acc-msg" id="accNewMsg" role="status"></p>
       </section>
       <p class="acc-msg" id="accMsg" role="status"></p>
       <details class="s-sub s-fold">
@@ -2062,7 +2066,7 @@ function openSettings(){
   if(!IS_ADMIN) return;
   const accF = $("#accountsField");
   accF.hidden = !(cfg.scriptUrl && !GAS && getToken());
-  if(!accF.hidden){ accMsg(""); loadAccounts(); }
+  if(!accF.hidden){ accMsg(""); accNewMsg(""); loadAccounts(); }
   $("#groupsField").hidden = accF.hidden;
   // par défaut : tous les blocs repliés
   document.querySelectorAll("#settings .s-block").forEach(b=>{ b.open = false; });
@@ -2341,7 +2345,9 @@ document.querySelectorAll(".filters").forEach(el=>{
 })();
 
 /* ---------- Gestion des comptes (administrateur) ---------- */
-function accMsg(t, kind){ const el = $("#accMsg"); el.textContent = t || ""; el.className = "acc-msg" + (kind ? " " + kind : ""); }
+function accMsg(t, kind){ const el = $("#accMsg"); el.textContent = t || ""; el.className = "acc-msg" + (kind ? " " + kind : ""); if(t) accNewMsg(""); }
+// Messages de la création d'un compte : dans le bloc « Nouveau compte »
+function accNewMsg(t, kind){ const el = $("#accNewMsg"); el.textContent = t || ""; el.className = "acc-msg" + (kind ? " " + kind : ""); if(t) accMsg(""); }
 function proposePassword(){
   const w = ["Rideau","Velours","Coulisse","Rappel","Ovation","Balcon","Loge","Parterre","Lustre","Brigadier","Encore","Bravo"];
   const r = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
@@ -2402,7 +2408,7 @@ async function saveAccName(row){
     accMsg(nom ? `Nom affiché de ${login} : ${nom}.` : `Nom affiché de ${login} retiré : son identifiant sera affiché.`, "ok");
   }catch(err){ accMsg(err.message, "err"); }
 }
-async function accountsCall(body, okText){
+async function accountsCall(body, okText, accMsg = window.accMsg){   // accMsg : où afficher le résultat
   accMsg("Enregistrement…");
   try{
     const r = await postScript(body);
@@ -2453,11 +2459,11 @@ async function loadAccounts(){
   $("#grpSearch").addEventListener("keydown", e=>{ if(e.key === "Enter") e.preventDefault(); });
   $("#accAdd").onclick = ()=>{
     const login = $("#accNewLogin").value.trim().toLowerCase(), pw = $("#accNewPass").value.trim(), role = $("#accNewRole").value;
-    if(!login){ accMsg("Saisissez un identifiant.", "err"); return; }
-    if(pw.length < 8){ accMsg("Le mot de passe doit faire au moins 8 caractères (« Proposer un mot de passe » en génère un).", "err"); return; }
+    if(!login){ accNewMsg("Saisissez un identifiant.", "err"); return; }
+    if(pw.length < 8){ accNewMsg("Le mot de passe doit faire au moins 8 caractères (« Proposer un mot de passe » en génère un).", "err"); return; }
     accountsCall({ action:"saveAccount", nouveau:"1", login, motDePasse: pw, role, nom: $("#accNewName").value.trim() },
-      `Compte ${login} créé (${ROLE_LABEL[role]}), mot de passe : ${pw}`)
-      .then(()=>{ if(!$("#accMsg").classList.contains("err")){ $("#accNewLogin").value = ""; $("#accNewPass").value = ""; $("#accNewName").value = ""; } });
+      `Compte ${login} créé (${ROLE_LABEL[role]}), mot de passe : ${pw}`, accNewMsg)
+      .then(()=>{ if(!$("#accNewMsg").classList.contains("err")){ $("#accNewLogin").value = ""; $("#accNewPass").value = ""; $("#accNewName").value = ""; } });
   };
   // Entrée dans un champ de compte : pas d'envoi du formulaire des réglages
   box.addEventListener("keydown", e=>{
