@@ -202,46 +202,8 @@ a{color:inherit}
 .topbar .icon-btn svg{width:18px;height:18px}
 .topbar .install-btn{height:38px;padding:0 14px;font-size:14px}
 
-/* ============ Prochaines dates : bandeau pleine largeur, défilement vertical ============ */
 .layout{display:block}
 .content{min-width:0}
-.upcoming{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 10px 8px}
-.up-head{display:flex;align-items:baseline;gap:10px;padding:0 6px 8px}
-.up-head h2{font:700 16px/1.2 var(--font-display);margin:0}
-.up-head span{font-size:12.5px;color:var(--ink-2)}
-.up-head .up-hint{margin-left:auto}
-.up-list{--row:58px;list-style:none;margin:0;padding:0 4px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:4px 12px;
-  max-height:calc(var(--row) * 2 + 4px);overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity;scrollbar-width:thin}
-.up-list.scrollable{mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent);-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent)}
-.up-list.scrollable.at-end{mask-image:none;-webkit-mask-image:none}
-.up-list li{scroll-snap-align:start;min-width:0}
-.up-item{display:flex;align-items:center;gap:10px;width:100%;height:var(--row,58px);border:0;background:transparent;padding:6px;border-radius:10px;cursor:pointer;text-align:left;color:inherit}
-.up-item:hover{background:var(--surface-2)}
-.up-date{width:42px;flex-shrink:0;text-align:center;background:var(--gold-bg);color:var(--gold-ink);border-radius:9px;padding:3px 0 2px}
-.up-date b{display:block;font:800 17px/1 var(--font-display)}
-.up-date small{display:block;font-size:10px;font-weight:700;text-transform:lowercase;line-height:1.2}
-.up-txt{flex:1;min-width:0;line-height:1.25}
-.up-txt strong{display:block;font:600 14px/1.25 var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.up-txt span{display:block;font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.up-seats{flex-shrink:0;font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:999px;background:var(--ok-soft);color:var(--ok)}
-.up-seats.low{background:var(--warn-soft);color:var(--warn)}
-.up-more{display:none!important}
-.up-toggle,.up-next{display:none}
-@media (max-width:640px){
-  .upcoming{margin-top:10px;padding:8px 6px 6px}
-  /* smartphone : panneau replié en une ligne, déplié au toucher */
-  .up-head{cursor:pointer;align-items:center;padding:2px 4px 2px 6px;gap:8px}
-  .up-head h2{font-size:15px;white-space:nowrap}
-  .upcoming:not(.open) .up-head{padding-bottom:2px}
-  .upcoming:not(.open) .up-list{display:none}
-  .upcoming.open .up-next{display:none}
-  .up-next{display:block;flex:1;min-width:0;font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .up-toggle{display:inline-grid;place-items:center;margin-left:auto;width:30px;height:30px;border:0;border-radius:50%;background:var(--surface-2);color:var(--ink);flex-shrink:0;transition:transform .2s}
-  .upcoming.open .up-toggle{transform:rotate(180deg)}
-  .upcoming.open .up-list{margin-top:6px}
-  .up-list{--row:56px;grid-template-columns:1fr;max-height:calc(var(--row) * 3 + 8px)}
-  .up-head .up-hint{display:none}
-}
 /* barre de recherche : symbole du logo une fois l'en-tête dépassé */
 .search-row{display:flex;align-items:center;gap:10px}
 .search-row .search{flex:1;min-width:0}
@@ -732,11 +694,6 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 </header>
 
 <div class="wrap layout">
-  <aside class="upcoming" id="ribbonWrap" hidden aria-labelledby="upTitle">
-    <div class="up-head" id="upHead"><h2 id="upTitle">Prochaines dates</h2><span id="ribbonCount"></span><span class="up-next" id="upNext"></span><span class="up-hint">Faites défiler pour voir la suite</span><button type="button" class="up-toggle" id="upToggle" aria-expanded="false" aria-controls="ribbon" aria-label="Afficher les prochaines dates"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div>
-    <ol class="up-list" id="ribbon"></ol>
-    <button type="button" class="up-more" id="upMore" hidden></button>
-  </aside>
   <div class="content">
   <div id="toolbarSentinel" aria-hidden="true"></div>
   <div class="toolbar" id="toolbar">
@@ -949,7 +906,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07f";
+const APP_VERSION = "2026-12-07g";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -1700,24 +1657,6 @@ function renderChips(){
   sel.value = state.cat;
   sel.classList.toggle("active", state.cat!=="Tout");
 }
-function renderRibbon(){
-  const items = [];
-  state.shows.forEach(s=>s.upcoming.forEach((d,i)=>{ if(d.remaining>0 || d.unknownSeats) items.push({s,d,i}); }));
-  items.sort((a,b)=>a.d.date-b.d.date);
-  const list = items.slice(0, 60);
-  $("#ribbonWrap").hidden = !list.length;
-  $("#ribbonCount").textContent = items.length ? plural(items.length,"date","dates") : "";
-  $("#ribbon").innerHTML = list.map(({s,d,i})=>`<li>
-    <button class="up-item" type="button" data-id="${esc(s.id)}" data-date="${i}">
-      <span class="up-date"><small>${esc(fmt.dow.format(d.date).replace(".",""))}</small><b>${d.date.getDate()}</b><small>${esc(fmt.mon.format(d.date).replace(".",""))}</small></span>
-      <span class="up-txt"><strong>${esc(s.display.title)}</strong><span>${d.hasTime?esc(timeLabel(d.date,true))+(s.display.venue?", ":""):""}${esc(s.display.venue||"")}</span></span>
-      ${d.unknownSeats?"":`<span class="up-seats ${d.remaining<=3?"low":""}">${d.remaining} pl.</span>`}
-    </button></li>`).join("");
-  const first = list[0];
-  $("#upNext").textContent = first ? `${first.d.date.getDate()} ${fmt.mon.format(first.d.date).replace(".","")}${first.d.hasTime ? " " + timeLabel(first.d.date, true) : ""}, ${first.s.display.title}` : "";
-  const ul = $("#ribbon");
-  requestAnimationFrame(()=>{ const sc = ul.scrollHeight > ul.clientHeight + 4; ul.classList.toggle("scrollable", sc); $(".up-hint").hidden = !sc; ul.classList.toggle("at-end", ul.scrollTop + ul.clientHeight >= ul.scrollHeight - 4); });
-}
 function render(){
   renderChips();
   if(state.loadedAt) renderFoot();
@@ -1942,7 +1881,7 @@ async function load({silent=false}={}){
         console.info("Export indisponible, lecture onglet par onglet :", e.message);
         res = await loadViaGviz(partial => {          // affichage progressif pendant la lecture
           if(state.loadedAt && state.shows.length) return; // des données en cache sont déjà affichées
-          state.shows = prepare(partial); render(); renderRibbon(); renderStats();
+          state.shows = prepare(partial); render(); renderStats();
           $("#countLine").textContent = `Lecture du fichier… ${partial.length} onglets`;
         });
       }
@@ -1953,12 +1892,12 @@ async function load({silent=false}={}){
     state.shows = prepare(res.tabs);
     state.loadedAt = Date.now();
     LS.set("cache", { t: state.loadedAt, source: state.source, copyright: state.copyright || "", shows: serialize(state.shows) });
-    render(); renderRibbon(); renderStats(); renderFoot();
+    render(); renderStats(); renderFoot();
     if(!state.shows.length){
       $("#main").innerHTML = `<div class="state"><h2>Aucune date à venir</h2><p>${res.tabs.length} onglets lus, aucune date future trouvée dans les ${cfg.horizonDays} prochains jours. Vous pouvez augmenter le nombre d’onglets lus dans les réglages.</p><button class="btn ghost" type="button" onclick="openSettings()">Ouvrir les réglages</button></div>`;
     }
     if(!silent) toast(`${plural(state.shows.length,"spectacle","spectacles")} à l’affiche.`, 2500);
-    state.shows.forEach(applyCachedEnrich); render(); renderRibbon(); renderStats();
+    state.shows.forEach(applyCachedEnrich); render(); renderStats();
     refreshOpenPanel();
     purgeAgenda();
     if($("#agendaDlg").open) renderAgenda();
@@ -2038,7 +1977,7 @@ async function runEnrich(){
   const todo = state.shows.filter(s=>{ const c = s.cat || {}; return !c.poster || !c.video || !c.category || !c.description || !c.tags; })
     .sort((a,b)=>a.upcoming[0].date-b.upcoming[0].date);
   let dirty = false, lastRender = Date.now();
-  const flush = (force)=>{ if(dirty && (force || Date.now()-lastRender>900)){ render(); renderRibbon(); renderStats(); renderFoot(); if(current && $("#panel").open) renderPanel(); lastRender=Date.now(); dirty=false; } };
+  const flush = (force)=>{ if(dirty && (force || Date.now()-lastRender>900)){ render(); renderStats(); renderFoot(); if(current && $("#panel").open) renderPanel(); lastRender=Date.now(); dirty=false; } };
   if(cfg.billetreduc && cfg.scriptUrl){
     const need = todo.filter(s=>{ const c = brCache[norm(s.tabName)]; return !(c && Date.now()-c.t < (c.d && c.d.poster && c.d.video ? 14 : 1)*DAY); });
     need.onPart = (part, out)=>{ part.forEach(s=>{ if(out[s.tabName]) { applyBR(s, out[s.tabName]); dirty = true; } }); flush(false); };
@@ -2121,9 +2060,6 @@ $("#sort").onchange = e=>{ state.sort=e.target.value; render(); };
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ state.view=b.dataset.view; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed", x===b)); render(); });
 // une pastille de date ouvre la fiche sur cette date
 $("#main").addEventListener("click", e=>{ const c=e.target.closest(".card[data-id]"); if(!c) return; const di=e.target.closest("[data-di]"); di ? openShow(c.dataset.id, +di.dataset.di) : openShow(c.dataset.id); });
-$("#ribbon").addEventListener("click", e=>{ const c=e.target.closest(".up-item"); if(c) openShow(c.dataset.id, c.dataset.date); });
-$("#ribbon").addEventListener("scroll", e=>{ const ul=e.currentTarget; ul.classList.toggle("at-end", ul.scrollTop + ul.clientHeight >= ul.scrollHeight - 4); }, { passive:true });
-window.addEventListener("resize", ()=>{ const ul=$("#ribbon"); ul.classList.toggle("scrollable", ul.scrollHeight > ul.clientHeight + 4); });
 
 const panel = $("#panel");
 panel.addEventListener("click", e=>{
@@ -2215,7 +2151,7 @@ $("#diagBtn").onclick = async ()=>{
     const direct = await testImage(r.poster);
     log(direct ? "✓ L’affiche se charge dans ce navigateur." : "✗ L’affiche ne se charge pas en direct (blocage du site ou du réseau).");
     if(!direct) log((await testImage(relay(r.poster))) ? "✓ Elle se charge via le relais d’images : elle s’affichera." : "✗ Le relais d’images est aussi bloqué par ce réseau.");
-    if(show){ brCache[norm(show.tabName)] = { t: Date.now(), d: r }; LS.set("brCache5", brCache); applyBR(show, r); render(); renderRibbon(); renderStats(); }
+    if(show){ brCache[norm(show.tabName)] = { t: Date.now(), d: r }; LS.set("brCache5", brCache); applyBR(show, r); render(); renderStats(); }
   }
   log("\nDétail des requêtes du script :\n" + d.requests.join("\n"));
 };
@@ -2480,22 +2416,6 @@ function saveGroupRow(row){
   $("#settings").addEventListener("close", ()=>{ if(GRP_LIST) loadGroups(true); });
 })();
 
-/* ---------- Prochaines dates : repliables sur smartphone ---------- */
-(function initUpcomingToggle(){
-  const wrap = $("#ribbonWrap"), btn = $("#upToggle"), mq = matchMedia("(max-width:640px)");
-  const apply = open => {
-    wrap.classList.toggle("open", open);
-    btn.setAttribute("aria-expanded", String(open));
-    btn.setAttribute("aria-label", open ? "Masquer les prochaines dates" : "Afficher les prochaines dates");
-  };
-  apply(LS.get("upOpen", false));
-  $("#upHead").addEventListener("click", ()=>{
-    if(!mq.matches) return;                       // sur ordinateur et tablette, le panneau reste ouvert
-    const open = !wrap.classList.contains("open");
-    apply(open); LS.set("upOpen", open);
-    if(open) renderRibbon();                      // recalcule l'indicateur de défilement
-  });
-})();
 
 /* =====================================================================
    Favoris et « Mon agenda » (enregistrés sur l'appareil, pour tous les modes)
@@ -2742,7 +2662,7 @@ function renderSyncBox(){
   window.__syncReady = true;
   // appareil déconnecté qui garde les favoris d'un compte (session fermée avant cette version) : on repart à vide
   if(syncMode() === "local" && SYNC.last){ forgetAccountData(); updateAgendaBadge(); }
-  LS.del("agendasAmis"); LS.del("agView");                                   // anciens agendas reçus par lien
+  LS.del("agendasAmis"); LS.del("agView"); LS.del("upOpen");                                   // anciens agendas reçus par lien
   $("#agendaDlg").addEventListener("click", e=>{
     if(e.target.closest("#syncLogin")) $("#loginBtn").click();      // par-dessus l'agenda : on y revient en fermant
   });
@@ -2987,7 +2907,7 @@ if("IntersectionObserver" in window){
       state.shows = hydrate(c.shows); state.loadedAt = c.t; state.source = c.source;
       if(typeof c.copyright === "string") state.copyright = c.copyright;
       state.shows.forEach(applyCachedEnrich);
-      render(); renderRibbon(); renderStats(); renderFoot();
+      render(); renderStats(); renderFoot();
     }catch(e){ state.shows=[]; }
   }
   load({silent: !!state.shows.length});

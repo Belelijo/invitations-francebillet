@@ -136,8 +136,6 @@ service, onglets lus, horizon d’affichage, BilletRéduc, Wikipédia) et **Diag
 - Le haut du rideau reste fixé en haut de l’écran : la page coulisse dessous, et la barre de recherche se colle juste sous le rideau.
 - Sur smartphone, quand on fait défiler la page, la barre du haut se réduit au symbole France Billet
   et à la recherche ; les filtres réapparaissent en revenant en haut de page.
-- Sur smartphone, le panneau « Prochaines dates » est replié sur une ligne (avec la prochaine date) ;
-  un toucher le déplie, et ce choix est mémorisé.
 - Le badge « Powered by Netlify » que Netlify ajoute aux sites gratuits est masqué par une règle de style
   (`#nl-badge-frame`) ; l’option officielle se trouve dans Project configuration › General (offres payantes).
 - Les données sont relues toutes les 2 minutes tant que la page est affichée (`refreshMinutes` dans `config.js`).
