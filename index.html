@@ -161,6 +161,8 @@ a{color:inherit}
 .acc-row[hidden],.grp-row[hidden]{display:none}
 .acc-row input.acc-name{min-width:0;width:100%;height:36px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);padding:0 10px;font-size:13.5px;color:var(--ink)}
 .acc-row .acc-del{justify-self:end}
+.acc-row .btn.acc-del,.grp-row .btn.grp-del{background:var(--accent-soft);border-color:color-mix(in srgb, var(--accent) 35%, var(--surface));color:var(--accent)}
+.acc-row .btn.acc-del:hover:not([disabled]),.grp-row .btn.grp-del:hover{background:color-mix(in srgb, var(--accent) 22%, var(--surface))}
 .s-sub{display:grid;gap:8px;background:color-mix(in srgb, var(--surface) 62%, transparent);border:1px solid color-mix(in srgb, var(--tint) 26%, var(--surface));border-radius:14px;padding:10px 12px 12px}
 .s-sub h3{margin:0;font:700 12.5px var(--font-body);text-transform:uppercase;letter-spacing:.04em;color:color-mix(in srgb, var(--tint) 62%, var(--ink))}
 .s-sub h3 small{font-weight:600;opacity:.75}
@@ -949,7 +951,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07n";
+const APP_VERSION = "2026-12-07o";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
