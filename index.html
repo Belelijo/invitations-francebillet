@@ -155,12 +155,12 @@ a{color:inherit}
 .acc-row .btn[disabled]{opacity:.4;cursor:not-allowed}
 .acc-list{display:grid;gap:8px;margin:6px 0 10px}
 .acc-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
-.acc-who{min-width:0;grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.acc-who{min-width:0;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
 .acc-who b{font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acc-who small{color:var(--ink-2);font-size:12px;white-space:nowrap;flex-shrink:0}
+.acc-who small{color:var(--ink-2);font-size:12px;text-align:center}
 .acc-row[hidden],.grp-row[hidden]{display:none}
 .acc-row input.acc-name{min-width:0;width:100%;height:36px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);padding:0 10px;font-size:13.5px;color:var(--ink)}
-.acc-row .acc-del{grid-column:1/-1;justify-self:end}
+.acc-row .acc-del{justify-self:end}
 .s-sub{display:grid;gap:8px;background:color-mix(in srgb, var(--surface) 62%, transparent);border:1px solid color-mix(in srgb, var(--tint) 26%, var(--surface));border-radius:14px;padding:10px 12px 12px}
 .s-sub h3{margin:0;font:700 12.5px var(--font-body);text-transform:uppercase;letter-spacing:.04em;color:color-mix(in srgb, var(--tint) 62%, var(--ink))}
 .s-sub h3 small{font-weight:600;opacity:.75}
@@ -211,7 +211,7 @@ details.s-fold{display:block}
 .book .resa-pick{text-align:left}
 .book-go[disabled]{cursor:not-allowed}
 @media (max-width:640px){.ag-row .resa-line{padding-left:0}}
-@media (max-width:640px){.acc-row{grid-template-columns:minmax(0,1fr) auto}.acc-row input.acc-name{grid-column:1/-1}.acc-add{grid-template-columns:1fr}}
+@media (max-width:640px){.acc-row{grid-template-columns:minmax(0,1fr) auto}.acc-row input.acc-name{grid-column:1/-1}.acc-who{grid-template-columns:fit-content(45%) minmax(0,1fr) auto;gap:8px}.acc-who small{font-size:11px;line-height:1.25}.acc-add{grid-template-columns:1fr}}
 .login-error{color:var(--accent);font-weight:600;min-height:1.2em;margin:10px 0 0}
 @media (max-width:640px){.login-btn{width:34px;height:34px;padding:0;justify-content:center}.login-btn span{display:none}}
 .role-collaborateur{background:var(--ok-soft);color:var(--ok)}
@@ -846,7 +846,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       <div><button type="button" class="acc-link" id="accGen">Proposer un mot de passe</button></div>
       </section>
       <p class="acc-msg" id="accMsg" role="status"></p>
-      <details class="s-sub s-fold" open>
+      <details class="s-sub s-fold">
       <summary><h3>Comptes existants <small id="accCount"></small></h3></summary>
       <div class="s-sub-in">
       <input type="search" class="s-search" id="accSearch" placeholder="Rechercher un compte (identifiant, nom, mode)…" autocomplete="off" aria-label="Rechercher un compte">
@@ -867,7 +867,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       </div>
       </section>
       <p class="acc-msg" id="grpMsg" role="status"></p>
-      <details class="s-sub s-fold" open>
+      <details class="s-sub s-fold">
       <summary><h3>Groupes existants <small id="grpCount"></small></h3></summary>
       <div class="s-sub-in">
       <input type="search" class="s-search" id="grpSearch" placeholder="Rechercher un groupe ou un membre…" autocomplete="off" aria-label="Rechercher un groupe">
@@ -949,7 +949,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07m";
+const APP_VERSION = "2026-12-07n";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2063,7 +2063,7 @@ function openSettings(){
   $("#groupsField").hidden = accF.hidden;
   // par défaut : tous les blocs repliés
   document.querySelectorAll("#settings .s-block").forEach(b=>{ b.open = false; });
-  document.querySelectorAll("#settings .s-fold").forEach(b=>{ b.open = true; });
+  document.querySelectorAll("#settings .s-fold").forEach(b=>{ b.open = false; });
   $("#accSearch").value = ""; $("#grpSearch").value = "";
   if(!accF.hidden){ grpMsg(""); loadGroupsAdmin(); }
   $("#sCopy").value = String(state.copyright != null ? state.copyright : (cfg.copyright || ""));
@@ -2327,12 +2327,11 @@ function renderAccounts(list){
   if(GRP_LIST) renderGroupsAdmin(GRP_LIST);
   $("#accList").innerHTML = list.length ? list.map(a=>`
     <div class="acc-row" data-login="${esc(a.login)}">
-      <div class="acc-who"><b>${esc(a.login)}${a.login === me ? " (vous)" : ""}</b><small>${a.sessions ? plural(a.sessions, "session ouverte", "sessions ouvertes") : "aucune session ouverte"}</small></div>
+      <div class="acc-who"><b>${esc(a.login)}${a.login === me ? " (vous)" : ""}</b><small>${a.sessions ? plural(a.sessions, "session ouverte", "sessions ouvertes") : "aucune session ouverte"}</small><button type="button" class="btn ghost small acc-del"${a.login === me ? " disabled title=\"Vous ne pouvez pas supprimer votre propre compte\"" : ""}>Supprimer</button></div>
       <input type="text" class="acc-name" maxlength="40" value="${esc(a.nom && a.nom !== a.login ? a.nom : "")}" placeholder="nom affiché" autocomplete="off" title="Nom que voient les membres de ses groupes" aria-label="Nom affiché de ${esc(a.login)}">
       <select class="select acc-role" aria-label="Mode de ${esc(a.login)}">${["ami","collaborateur","admin"].map(r=>`<option value="${r}"${a.role === r ? " selected" : ""}>${cap(ROLE_LABEL[r])}</option>`).join("")}</select>
       <button type="button" class="btn ghost small acc-pw">Mot de passe</button>
       <div class="acc-pwbox" hidden><input type="text" placeholder="nouveau mot de passe (8 caractères min.)" spellcheck="false" autocomplete="new-password" aria-label="Nouveau mot de passe de ${esc(a.login)}"><button type="button" class="btn small acc-pwsave">Enregistrer</button></div>
-      <button type="button" class="btn ghost small acc-del"${a.login === me ? " disabled title=\"Vous ne pouvez pas supprimer votre propre compte\"" : ""}>Supprimer</button>
     </div>`).join("") : `<p class="acc-empty">Aucun compte.</p>`;
   $("#accCount").textContent = list.length ? "(" + list.length + ")" : "";
   filterAdmin("acc");
