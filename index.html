@@ -822,7 +822,6 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
         </div>
         <small>8 caractères au minimum. Vos autres appareils devront se reconnecter.</small>
         <p class="acc-msg" id="aPassMsg" role="status"></p>
-        <div class="sheet-actions" style="margin:0"><button type="submit" class="btn small" id="aPassSave">Changer le mot de passe</button></div>
       </form>
     </details>
   </div>
@@ -2308,24 +2307,37 @@ document.querySelectorAll(".filters").forEach(el=>{
   // Changer son propre mot de passe (l'actuel est demandé) ; les autres appareils du compte sont déconnectés
   const passMsg = (t, kind)=>{ const el = $("#aPassMsg"); el.textContent = t || ""; el.className = "acc-msg" + (kind ? " " + kind : ""); };
   const passReset = ()=>{ ["#aPassOld","#aPassNew","#aPassNew2"].forEach(s=>{ $(s).value = ""; }); };
+  // Pas de bouton : le changement part tout seul en quittant les trois champs, avec Entrée, ou en fermant la fenêtre.
+  // Le résultat s'affiche sous les champs (vert : modifié ; rouge : non modifié), ou en étiquette si la fenêtre est fermée.
+  let passBusy = false, passRefused = "";
   const savePass = async ()=>{
-    const old = $("#aPassOld").value, pw = $("#aPassNew").value, pw2 = $("#aPassNew2").value, btn = $("#aPassSave");
-    if(!old){ passMsg("Saisissez votre mot de passe actuel.", "err"); return; }
-    if(pw.length < 8){ passMsg("Le nouveau mot de passe doit faire au moins 8 caractères.", "err"); return; }
-    if(pw !== pw2){ passMsg("Les deux saisies du nouveau mot de passe ne sont pas identiques.", "err"); return; }
-    btn.disabled = true; passMsg("Enregistrement…");
+    const old = $("#aPassOld").value, pw = $("#aPassNew").value, pw2 = $("#aPassNew2").value;
+    if(passBusy || !logged() || (!pw && !pw2)) return;          // aucun nouveau mot de passe saisi : rien à faire
+    const key = JSON.stringify([old, pw, pw2]);
+    if(key === passRefused) return;                             // déjà refusé par le service : pas de second envoi identique
+    const say = (t, kind)=>{ if(dlg.open) passMsg(t, kind); else toast(t, 6000); };
+    const no = why=>say("Mot de passe non modifié : " + why, "err");
+    if(!old) return no("saisissez votre mot de passe actuel.");
+    if(pw.length < 8) return no("le nouveau doit faire au moins 8 caractères.");
+    if(!pw2) return no("répétez le nouveau mot de passe.");
+    if(pw !== pw2) return no("les deux saisies du nouveau mot de passe ne sont pas identiques.");
+    passBusy = true; if(dlg.open) passMsg("Enregistrement…");
     try{
       const r = await postScript({ action:"setPassword", ancien: old, motDePasse: pw });
-      if(r.error || !r.jeton) throw new Error(r.error || "Changement impossible.");
+      if(r.error || !r.jeton) throw new Error(r.error || "changement impossible.");
       for(const st of sessStores()){ try{ if(st.getItem("jeton")) st.setItem("jeton", r.jeton); }catch(e){} }   // la session continue avec son nouveau jeton
-      passReset();
-      const done = "Mot de passe changé. Vos autres appareils devront se reconnecter.";
-      if(dlg.open) passMsg(done, "ok"); else toast(done, 6000);   // dans la fenêtre si elle est encore ouverte
-    }catch(err){ passMsg(err.message, "err"); }
-    finally{ btn.disabled = false; }
+      passReset(); passRefused = "";
+      say("Mot de passe modifié.", "ok");
+    }catch(err){ passRefused = key; no(err.message); }
+    finally{ passBusy = false; if(!dlg.open) passMsg(""); }
   };
-  $("#aPassForm").addEventListener("submit", e=>{ e.preventDefault(); savePass(); });
-  dlg.addEventListener("close", ()=>{ passReset(); passMsg(""); nameMsg(""); $("#aConfig").open = false; });   // bloc replié à chaque ouverture
+  const passForm = $("#aPassForm");
+  passForm.addEventListener("submit", e=>e.preventDefault());
+  passForm.addEventListener("focusout", e=>{ if(!passForm.contains(e.relatedTarget)) savePass(); });   // on quitte les trois champs
+  passForm.addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); savePass(); } });
+  passForm.addEventListener("input", ()=>{ if(!passBusy) passMsg(""); });
+  // Fermeture : la saisie en cours est d'abord traitée, puis les champs sont vidés (bloc replié à chaque ouverture)
+  dlg.addEventListener("close", ()=>{ savePass(); passReset(); passRefused = ""; if(!passBusy) passMsg(""); nameMsg(""); $("#aConfig").open = false; });
 })();
 
 /* ---------- Gestion des comptes (administrateur) ---------- */
