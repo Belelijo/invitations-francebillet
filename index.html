@@ -126,6 +126,10 @@ a{color:inherit}
 .s-head{position:sticky;top:-26px;z-index:4;display:flex;align-items:center;gap:12px;margin:-26px -26px 14px;padding:20px 26px 12px;background:var(--surface)}
 .sheet-in .s-head h2{flex:1;margin:0}
 .s-head .s-close{position:static;flex-shrink:0}
+/* action secondaire de l'en-tête (se déconnecter), à gauche de la croix */
+.s-head .s-icon{flex-shrink:0;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.s-head .s-icon:hover{background:var(--surface-2);color:var(--accent)}
+.s-head .s-icon:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .s-block .s-actions{margin-top:4px}
 /* smartphone : les réglages occupent tout l'écran, comme l'agenda */
 @media (max-width:640px){
@@ -776,7 +780,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     <div class="sheet-actions"><button type="submit" class="btn small" id="lSubmit">Se connecter</button></div>
   </form>
   <div class="sheet-in" id="accountView" hidden>
-    <div class="s-head"><h2>Mon compte</h2><button class="panel-close s-close" id="aClose" type="button" aria-label="Fermer" title="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="s-head"><h2>Mon compte</h2><button class="s-icon" id="aLogout" type="button" aria-label="Se déconnecter" title="Se déconnecter"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button><button class="panel-close s-close" id="aClose" autofocus type="button" aria-label="Fermer" title="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <p id="accountText"></p>
     <div class="field">
       <label for="aName">Votre nom affiché</label>
@@ -794,7 +798,6 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       <div class="sheet-actions" style="margin:0 0 14px"><button type="submit" class="btn small" id="aPassSave">Changer le mot de passe</button></div>
       </form>
     </details>
-    <div class="sheet-actions"><button type="button" class="btn small" id="aLogout">Se déconnecter</button></div>
   </div>
 </dialog>
 
@@ -906,7 +909,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07g";
+const APP_VERSION = "2026-12-07h";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
