@@ -2856,7 +2856,7 @@ function renderAgenda(){
   // (un autre membre peut avoir réservé la même date de son côté : sa réservation et ses participants sont rappelés)
   const otherResa = e=>{
     const key = dKey(e.s, e.d), g = agInterest(e.s, friends, allIds).byDate.get(key);
-    return g && g.resa.length ? agTags({ byDate: new Map([[key, { d: g.d, names: [], resa: g.resa }]]), favOnly: [] }, key) : [];
+    return g && (g.resa.length || g.parts.length) ? agTags({ byDate: new Map([[key, { d: g.d, names: [], resa: g.resa, parts: g.parts }]]), favOnly: [] }, key) : [];
   };
   if(reserved.length) html += block("resa", "Spectacles réservés", reserved.length,
     reserved.map(e=>agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, onlyFriend: !e.own, invitedOnly: !e.own, noAdd: true, tags: otherResa(e) })).join(""));
@@ -2910,13 +2910,15 @@ function agFriends(R){
     out[m.login] = { n: m.nom || m.login, dates: new Set((m.dates || []).filter(k=>!R.has(k))), shows: new Set(m.shows || []), resa: new Map() };
     // « autres » : participants d'un autre groupe, que je ne côtoie pas (le service ne transmet que leur nombre)
     Object.keys(m.resa || {}).forEach(k=>{ const r = m.resa[k] || {}, avec = r.avec || []; if((avec.length || +r.autres > 0) && !avec.includes(me)) all.push({ k, by: m.login, avec }); });
+    // réservations faites par quelqu'un que je ne côtoie pas, auxquelles il participe (le service ne dit pas qui a réservé)
+    Object.keys(m.part || {}).forEach(k=>all.push({ k, by: "", avec: [m.login, ...((m.part[k] || {}).avec || [])], who: m.login }));
   }));
   const dn = displayNames(out);
   Object.keys(out).forEach(id=>{ out[id].n = dn[id]; });
   // chaque réservation est rattachée à celui qui l'a faite et à chacun de ses participants : date → [{ by, avec }]
   all.forEach(r=>{
-    const o = { by: out[r.by].n, avec: r.avec.map(x=>out[x] ? out[x].n : x) };
-    [r.by, ...r.avec].forEach(id=>{ const f = out[id]; if(!f) return; if(!f.resa.has(r.k)) f.resa.set(r.k, []); f.resa.get(r.k).push(o); });
+    const o = { by: r.by ? out[r.by].n : "", avec: r.avec.map(x=>out[x] ? out[x].n : x) };
+    (r.by ? [r.by, ...r.avec] : [r.who]).forEach(id=>{ const f = out[id]; if(!f) return; if(!f.resa.has(r.k)) f.resa.set(r.k, []); f.resa.get(r.k).push(o); });
   });
   return out;
 }
@@ -2928,14 +2930,19 @@ function agInterest(sh, friends, ids){
     sh.upcoming.forEach(d=>{
       // la date compte pour lui s'il l'a choisie, réservée, ou s'il participe à la réservation d'un autre
       const k = dKey(sh, d), rs = f.resa.get(k); if(!f.dates.has(k) && !rs) return;
-      dated = true; if(!byDate.has(k)) byDate.set(k, { d, names: [], resa: [] });
+      // parts : participants (que je côtoie) d'une réservation faite par quelqu'un que je ne côtoie pas
+      dated = true; if(!byDate.has(k)) byDate.set(k, { d, names: [], resa: [], parts: [] });
       const g = byDate.get(k);
-      if(rs) rs.forEach(r=>{ if(!g.resa.includes(r)) g.resa.push(r); }); else g.names.push(f.n);
+      if(rs) rs.forEach(r=>{
+        if(r.by){ if(!g.resa.includes(r)) g.resa.push(r); }
+        else r.avec.forEach(n=>{ if(!g.parts.includes(n)) g.parts.push(n); });
+      });
+      else g.names.push(f.n);
     });
     if(dated || f.shows.has(sh.id)){ count++; if(!dated) favOnly.push(f.n); }
   });
   // un participant d'une réservation n'est pas répété parmi ceux qui ont simplement choisi la date
-  byDate.forEach(g=>{ if(g.resa.length) g.names = g.names.filter(n=>!g.resa.some(r=>r.avec.includes(n))); });
+  byDate.forEach(g=>{ g.names = g.names.filter(n=>!g.parts.includes(n) && !g.resa.some(r=>r.avec.includes(n))); });
   return { byDate, favOnly, count };
 }
 const agPeople = (names, me) => { const n = names.length + (me ? 1 : 0); return (n > 1 ? `<b>${n} personnes</b> : ` : "") + esc(names.join(", ")) + (me ? " + vous" : ""); };
@@ -2945,6 +2952,8 @@ function agTags(it, skipKey){
   [...it.byDate.entries()].sort((a,b)=>a[1].d.date - b[1].d.date).forEach(([k, g])=>{
     // réservation confirmée par un membre de mes groupes, avec ses participants
     g.resa.forEach(r=>tags.push(`<span class="ag-tag ok" title="Réservation confirmée par un membre de vos groupes">Réservé par ${esc(r.by)}${r.avec.length ? " avec " + esc(listFr(r.avec)) : ""}${k === skipKey ? "" : " · " + esc(fmt.short.format(g.d.date))}</span>`));
+    // réservation faite par quelqu'un que je ne côtoie pas : seuls les participants de mes groupes sont nommés
+    if(g.parts.length) tags.push(`<span class="ag-tag ok" title="Réservation confirmée, faite par une personne d’un autre groupe">Réservé : ${esc(listFr(g.parts))} y participe${g.parts.length > 1 ? "nt" : ""}${k === skipKey ? "" : " · " + esc(fmt.short.format(g.d.date))}</span>`);
     if(k === skipKey || !g.names.length) return;
     tags.push(`<span class="ag-tag info" title="${skipKey ? "Même spectacle, autre date" : "Date choisie"}">${agPeople(g.names, false)} · ${esc(fmt.short.format(g.d.date))}</span>`);
   });

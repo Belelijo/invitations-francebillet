@@ -126,6 +126,9 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
   - Si les participants appartiennent à un autre groupe (la personne qui réserve est dans les groupes A et B, et y va
     avec des membres de B), les membres de A voient « Réservé par … », sans les noms : le service ne leur transmet
     que le nombre de ces participants.
+  - À l’inverse, si un membre de vos groupes participe à une réservation faite par quelqu’un que vous ne côtoyez pas,
+    vous voyez « Réservé : … y participe », avec les seuls participants de vos groupes ; ni la personne qui a
+    réservé ni les autres participants ne sont nommés.
 - Les données sont rangées par le service dans un fichier Google dédié, créé automatiquement
   (« Invitations spectacles – agendas »), sans toucher au fichier des invitations.
 

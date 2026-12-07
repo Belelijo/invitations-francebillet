@@ -15,7 +15,7 @@ const SHEET_ID = "A-REMPLACER";
 // ⚙ Adresse de votre site web (ex. "https://invitations-francebillet.netlify.app"), sans « / » final.
 // Facultative : affichée par liensAcces et sur la page du service ; le site fonctionne même si elle reste vide.
 const APP_URL = "https://belelijo.github.io/invitations-francebillet";
-const SCRIPT_VERSION = "2026-12-07c";   // affichée par le diagnostic de l'appli
+const SCRIPT_VERSION = "2026-12-07d";   // affichée par le diagnostic de l'appli
 let TRACE = null;                        // journal des requêtes en mode diagnostic
 // Une requête en échec (site injoignable, délai…) ne doit jamais faire échouer tout le lot
 const FAILED = { getResponseCode: () => 0, getContentText: () => "", getHeaders: () => ({}), getBlob: () => ({ getBytes: () => [] }) };
@@ -326,12 +326,27 @@ function myGroups(p) {
   const visible = {}; visible[se.login] = true;
   mine.forEach(g => g.membres.forEach(l => { visible[l] = true; }));
   const docs = {};
+  /* parts : réservations faites par quelqu'un que je ne côtoie pas, auxquelles participe un membre de mes groupes.
+     { membre: { date: { avec: [autres participants que je côtoie], autres: nombre de ceux que je ne côtoie pas } } }
+     Le nom de la personne qui a réservé n'est pas transmis. */
+  const parts = {};
   if (mine.length) {
     const sh = syncSheet(), last = sh.getLastRow();
     if (last >= 2) sh.getRange(2, 1, last - 1, 3).getValues().forEach(r => {
-      const id = String(r[0]);
-      if (id.indexOf("u:") !== 0 || !visible[id.slice(2)]) return;
-      try { docs[id.slice(2)] = { d: JSON.parse(r[1]), maj: +r[2] || 0 }; } catch (e) {}
+      const id = String(r[0]), who = id.slice(2);
+      if (id.indexOf("u:") !== 0 || !accounts[who]) return;
+      let d = null; try { d = JSON.parse(r[1]); } catch (e) {}
+      if (!d) return;
+      if (visible[who]) { docs[who] = { d: d, maj: +r[2] || 0 }; return; }
+      if (!canReserve(accounts[who].role)) return;
+      const src = cleanResa(d.resa);
+      Object.keys(src).forEach(k => {
+        const avec = src[k].avec.filter(x => accounts[x]);
+        if (avec.indexOf(se.login) >= 0) return;
+        avec.filter(x => visible[x]).forEach(l => {
+          (parts[l] = parts[l] || {})[k] = { avec: avec.filter(x => visible[x] && x !== l), autres: avec.filter(x => !visible[x]).length };
+        });
+      });
     });
   }
   const member = l => {
@@ -342,7 +357,7 @@ function myGroups(p) {
       const vis = src[k].avec.filter(x => visible[x]);
       resa[k] = { avec: vis, autres: src[k].avec.filter(x => accounts[x] && !visible[x]).length, t: src[k].t };
     });
-    return { login: l, nom: nameOf(a), role: normRole(a.role), moi: l === se.login, shows: (doc.d.shows || []).map(String), dates: (doc.d.dates || []).map(String), resa: resa, maj: doc.maj };
+    return { login: l, nom: nameOf(a), role: normRole(a.role), moi: l === se.login, shows: (doc.d.shows || []).map(String), dates: (doc.d.dates || []).map(String), resa: resa, part: parts[l] || {}, maj: doc.maj };
   };
   return { moi: { login: se.login, nom: se.nom, role: se.role }, groupes: mine.map(g => ({ id: g.id, nom: g.nom, membres: g.membres.map(member) })) };
 }
