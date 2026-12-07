@@ -2885,8 +2885,9 @@ function renderAgenda(){
     const rows = state.shows.filter(sh=>sh.upcoming.length && !FAV.shows.has(sh.id) && !agendaCountFor(sh) && !reservedShows.has(sh.id))
       .map(sh=>({ sh, it: agInterest(sh, friends, ids) })).filter(x=>x.it.count)
       .sort((a,b)=>b.it.count - a.it.count || a.sh.display.title.localeCompare(b.sh.display.title, "fr"));
-    const chips = allIds.length > 1 ? `<div class="ag-filter"><span>Afficher les souhaits de :</span><span class="ag-members">${allIds.map(id=>
-      `<label class="mchip"><input type="checkbox" data-agm="${esc(id)}"${agState.off.has(id) ? "" : " checked"}>${esc(friends[id].n)}</label>`).join("")}</span></div>` : "";
+    // toujours affiché, même pour une seule personne : chacun voit ainsi avec qui il partage son agenda
+    const chips = `<div class="ag-filter"><span>Afficher les souhaits de :</span><span class="ag-members">${allIds.map(id=>
+      `<label class="mchip"><input type="checkbox" data-agm="${esc(id)}"${agState.off.has(id) ? "" : " checked"}>${esc(friends[id].n)}</label>`).join("")}</span></div>`;
     const none = !ids.length ? "Cochez au moins une personne pour voir ses souhaits."
       : "Rien de plus pour l’instant : les souhaits que vous partagez déjà figurent dans les blocs précédents.";
     html += block("amis", "Intérêts des amis", rows.length, chips +
