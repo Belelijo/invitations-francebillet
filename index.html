@@ -117,12 +117,13 @@ a{color:inherit}
 .s-block > summary{color:color-mix(in srgb, var(--tint) 62%, var(--ink))}
 .s-block[open] > summary{border-bottom-color:color-mix(in srgb, var(--tint) 30%, var(--surface))}
 .s-block > summary::after{border-color:color-mix(in srgb, var(--tint) 70%, var(--ink))}
+#aConfig{--tint:#D98A0B}
+#aConfig{margin-top:4px}
+.a-row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.s-block .a-row3 input[type=password]{padding:0 12px;font-size:14px}
+#aConfig .acc-msg:empty{display:none}
+@media (max-width:640px){.a-row3{grid-template-columns:1fr}}
 #accountsField{--tint:#2F6FE0} #groupsField{--tint:#16996B} #configBlock{--tint:#D98A0B} #diagBlock{--tint:#8B55D9}
-.a-pass{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:0 14px;margin:0 0 16px}
-.a-pass > summary{padding:12px 0;font-weight:600;font-size:14.5px;cursor:pointer}
-.a-pass .field{margin:2px 0 12px}
-.a-pass .field input{background:var(--surface)}
-.a-pass .acc-msg{margin:0 0 12px}
 .s-head{position:sticky;top:-26px;z-index:4;display:flex;align-items:center;gap:12px;margin:-26px -26px 14px;padding:20px 26px 12px;background:var(--surface)}
 .sheet-in .s-head h2{flex:1;margin:0}
 .s-head .s-close{position:static;flex-shrink:0}
@@ -782,20 +783,24 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
   <div class="sheet-in" id="accountView" hidden>
     <div class="s-head"><h2>Mon compte</h2><button class="s-icon" id="aLogout" type="button" aria-label="Se déconnecter" title="Se déconnecter"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button><button class="panel-close s-close" id="aClose" autofocus type="button" aria-label="Fermer" title="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <p id="accountText"></p>
-    <div class="field">
-      <label for="aName">Votre nom affiché</label>
-      <div class="grp-add"><input type="text" id="aName" maxlength="40" placeholder="ex. Marie D."><button type="button" class="btn small" id="aNameSave">Enregistrer</button></div>
-      <small id="aGroups"></small>
-    </div>
-    <details class="a-pass" id="aPassBox">
-      <summary>Changer mon mot de passe</summary>
-      <form id="aPassForm" novalidate>
-      <input type="text" id="aPassUser" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0">
-      <div class="field"><label for="aPassOld">Mot de passe actuel</label><input type="password" id="aPassOld" autocomplete="current-password"></div>
-      <div class="field"><label for="aPassNew">Nouveau mot de passe</label><input type="password" id="aPassNew" autocomplete="new-password"><small>8 caractères au minimum.</small></div>
-      <div class="field"><label for="aPassNew2">Nouveau mot de passe, une seconde fois</label><input type="password" id="aPassNew2" autocomplete="new-password"></div>
-      <p class="acc-msg" id="aPassMsg" role="status"></p>
-      <div class="sheet-actions" style="margin:0 0 14px"><button type="submit" class="btn small" id="aPassSave">Changer le mot de passe</button></div>
+    <details class="s-block" id="aConfig">
+      <summary>Configuration</summary>
+      <div class="field">
+        <label for="aName">Nom affiché :</label>
+        <div class="grp-add"><input type="text" id="aName" maxlength="40" placeholder="ex. Marie D."><button type="button" class="btn small" id="aNameSave">Enregistrer</button></div>
+        <small id="aGroups"></small>
+      </div>
+      <form id="aPassForm" class="field" novalidate>
+        <label for="aPassOld">Changer mon mot de passe :</label>
+        <input type="text" id="aPassUser" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0">
+        <div class="a-row3">
+          <input type="password" id="aPassOld" autocomplete="current-password" placeholder="actuel" aria-label="Mot de passe actuel">
+          <input type="password" id="aPassNew" autocomplete="new-password" placeholder="nouveau" aria-label="Nouveau mot de passe">
+          <input type="password" id="aPassNew2" autocomplete="new-password" placeholder="répéter le nouveau" aria-label="Nouveau mot de passe, une seconde fois">
+        </div>
+        <small>8 caractères au minimum. Vos autres appareils devront se reconnecter.</small>
+        <p class="acc-msg" id="aPassMsg" role="status"></p>
+        <div class="sheet-actions" style="margin:0"><button type="submit" class="btn small" id="aPassSave">Changer le mot de passe</button></div>
       </form>
     </details>
   </div>
@@ -909,7 +914,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07h";
+const APP_VERSION = "2026-12-07i";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2258,13 +2263,13 @@ document.querySelectorAll(".filters").forEach(el=>{
       const r = await postScript({ action:"setPassword", ancien: old, motDePasse: pw });
       if(r.error || !r.jeton) throw new Error(r.error || "Changement impossible.");
       for(const st of sessStores()){ try{ if(st.getItem("jeton")) st.setItem("jeton", r.jeton); }catch(e){} }   // la session continue avec son nouveau jeton
-      passReset(); passMsg(""); $("#aPassBox").open = false;
+      passReset(); passMsg("");
       toast("Mot de passe changé. Vos autres appareils devront se reconnecter.", 6000);
     }catch(err){ passMsg(err.message, "err"); }
     finally{ btn.disabled = false; }
   };
   $("#aPassForm").addEventListener("submit", e=>{ e.preventDefault(); savePass(); });
-  dlg.addEventListener("close", ()=>{ passReset(); passMsg(""); $("#aPassBox").open = false; });
+  dlg.addEventListener("close", ()=>{ passReset(); passMsg(""); $("#aConfig").open = false; });   // bloc replié à chaque ouverture
   $("#aName").addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); saveName(); } });
 })();
 
