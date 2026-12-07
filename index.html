@@ -2895,18 +2895,21 @@ function renderAgenda(){
 const upcomingShow = sid => state.shows.find(x=>x.id === sid && x.upcoming.length);
 // identifiant → { n, dates, shows } ; R : dates déjà réservées (par moi ou pour moi), laissées de côté
 function agFriends(R){
-  const me = myLogin(), out = {};
+  const me = myLogin(), out = {}, all = [];
   myGroupsList().forEach(g=>g.membres.forEach(m=>{
     if(m.login === me || out[m.login]) return;
     // ses réservations confirmées dont les participants sont indiqués et dont je ne fais pas partie
     // (celles où je figure sont dans « Spectacles réservés ») : date → identifiants des participants
-    const resa = new Map();
-    Object.keys(m.resa || {}).forEach(k=>{ const avec = (m.resa[k] || {}).avec || []; if(avec.length && !avec.includes(me)) resa.set(k, avec); });
-    out[m.login] = { n: m.nom || m.login, dates: new Set((m.dates || []).filter(k=>!R.has(k))), shows: new Set(m.shows || []), resa };
+    out[m.login] = { n: m.nom || m.login, dates: new Set((m.dates || []).filter(k=>!R.has(k))), shows: new Set(m.shows || []), resa: new Map() };
+    Object.keys(m.resa || {}).forEach(k=>{ const avec = (m.resa[k] || {}).avec || []; if(avec.length && !avec.includes(me)) all.push({ k, by: m.login, avec }); });
   }));
   const dn = displayNames(out);
   Object.keys(out).forEach(id=>{ out[id].n = dn[id]; });
-  Object.values(out).forEach(f=>f.resa.forEach((avec, k)=>f.resa.set(k, avec.map(x=>out[x] ? out[x].n : x))));   // participants : noms affichés
+  // chaque réservation est rattachée à celui qui l'a faite et à chacun de ses participants : date → [{ by, avec }]
+  all.forEach(r=>{
+    const o = { by: out[r.by].n, avec: r.avec.map(x=>out[x] ? out[x].n : x) };
+    [r.by, ...r.avec].forEach(id=>{ const f = out[id]; if(!f) return; if(!f.resa.has(r.k)) f.resa.set(r.k, []); f.resa.get(r.k).push(o); });
+  });
   return out;
 }
 // Qui s'intéresse à un spectacle : par date choisie, ou en favori sans date
@@ -2915,9 +2918,11 @@ function agInterest(sh, friends, ids){
   ids.forEach(id=>{
     const f = friends[id]; let dated = false;
     sh.upcoming.forEach(d=>{
-      const k = dKey(sh, d), avec = f.resa.get(k); if(!f.dates.has(k) && !avec) return;
+      // la date compte pour lui s'il l'a choisie, réservée, ou s'il participe à la réservation d'un autre
+      const k = dKey(sh, d), rs = f.resa.get(k); if(!f.dates.has(k) && !rs) return;
       dated = true; if(!byDate.has(k)) byDate.set(k, { d, names: [], resa: [] });
-      if(avec) byDate.get(k).resa.push({ by: f.n, avec }); else byDate.get(k).names.push(f.n);
+      const g = byDate.get(k);
+      if(rs) rs.forEach(r=>{ if(!g.resa.includes(r)) g.resa.push(r); }); else g.names.push(f.n);
     });
     if(dated || f.shows.has(sh.id)){ count++; if(!dated) favOnly.push(f.n); }
   });
