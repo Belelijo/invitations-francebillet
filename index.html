@@ -119,6 +119,9 @@ a{color:inherit}
 .s-block > summary::after{border-color:color-mix(in srgb, var(--tint) 70%, var(--ink))}
 #aConfig{--tint:#D98A0B}
 #aConfig{margin-top:4px}
+.a-inline{display:flex;align-items:center;gap:10px}
+.a-inline label{white-space:nowrap;flex-shrink:0}
+.a-inline input{flex:1;min-width:0}
 .a-row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .s-block .a-row3 input[type=password]{padding:0 12px;font-size:14px}
 #aConfig .acc-msg:empty{display:none}
@@ -786,8 +789,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     <details class="s-block" id="aConfig">
       <summary>Configuration</summary>
       <div class="field">
-        <label for="aName">Nom affiché :</label>
-        <div class="grp-add"><input type="text" id="aName" maxlength="40" placeholder="ex. Marie D."><button type="button" class="btn small" id="aNameSave">Enregistrer</button></div>
+        <div class="a-inline"><label for="aName">Nom affiché :</label><input type="text" id="aName" maxlength="40" placeholder="ex. Marie D." autocomplete="off"></div>
         <small id="aGroups"></small>
       </div>
       <form id="aPassForm" class="field" novalidate>
@@ -914,7 +916,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07i";
+const APP_VERSION = "2026-12-07j";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2196,7 +2198,7 @@ document.querySelectorAll(".filters").forEach(el=>{
     form.hidden = on; view.hidden = !on; $("#lError").textContent = "";
     if(on){
       $("#accountText").innerHTML = `Connecté en tant que <b>${esc(acc.login)}</b> (${ROLE_LABEL[ROLE] || ROLE}).`;
-      $("#aName").value = acc.nom || acc.login; $("#aPassUser").value = acc.login;
+      $("#aName").value = $("#aName").dataset.saved = acc.nom || acc.login; $("#aPassUser").value = acc.login;
       const gs = myGroupsList().map(g=>"« " + g.nom + " »");
       $("#aGroups").textContent = gs.length ? `C’est le nom que voient les membres de ${gs.length > 1 ? "vos groupes" : "votre groupe"} ${listFr(gs)}.` : "C’est le nom que verront les membres de vos groupes.";
     }
@@ -2238,18 +2240,22 @@ document.querySelectorAll(".filters").forEach(el=>{
     load({ silent:true });
   };
   // Nom sous lequel mes groupes me voient
+  // Enregistré tout seul : en quittant le champ, avec Entrée, ou en fermant la fenêtre
   const saveName = async ()=>{
-    const nom = $("#aName").value.trim().slice(0, 40), btn = $("#aNameSave");
-    btn.disabled = true;
+    const el = $("#aName"), nom = el.value.replace(/\s+/g, " ").trim().slice(0, 40);
+    if(!logged() || nom === (el.dataset.saved || "")) return;
+    el.dataset.saved = nom;
     try{
       const r = await postScript({ action:"setName", nom });
       if(r.error) throw new Error(r.error);
-      setAccountName(r.nom); $("#aName").value = r.nom;
+      setAccountName(r.nom); el.dataset.saved = r.nom;
+      if(document.activeElement !== el) el.value = r.nom;
       toast(`Nom enregistré : ${r.nom}.`); loadGroups(true);
-    }catch(err){ toast("Nom non enregistré : " + err.message, 6000); }
-    finally{ btn.disabled = false; }
+    }catch(err){ el.dataset.saved = ""; toast("Nom non enregistré : " + err.message, 6000); }
   };
-  $("#aNameSave").onclick = saveName;
+  $("#aName").addEventListener("change", saveName);
+  $("#aName").addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); saveName(); } });
+  dlg.addEventListener("close", saveName);
   // Changer son propre mot de passe (l'actuel est demandé) ; les autres appareils du compte sont déconnectés
   const passMsg = (t, kind)=>{ const el = $("#aPassMsg"); el.textContent = t || ""; el.className = "acc-msg" + (kind ? " " + kind : ""); };
   const passReset = ()=>{ ["#aPassOld","#aPassNew","#aPassNew2"].forEach(s=>{ $(s).value = ""; }); };
@@ -2270,7 +2276,6 @@ document.querySelectorAll(".filters").forEach(el=>{
   };
   $("#aPassForm").addEventListener("submit", e=>{ e.preventDefault(); savePass(); });
   dlg.addEventListener("close", ()=>{ passReset(); passMsg(""); $("#aConfig").open = false; });   // bloc replié à chaque ouverture
-  $("#aName").addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); saveName(); } });
 })();
 
 /* ---------- Gestion des comptes (administrateur) ---------- */

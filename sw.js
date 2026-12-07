@@ -1,5 +1,5 @@
 /* Service worker : appli disponible hors ligne, données toujours fraîches */
-const VERSION = "v78";
+const VERSION = "v79";
 const SHELL = `shell-${VERSION}`;
 const MEDIA = `media-${VERSION}`;
 const ASSETS = ["./", "index.html", "config.js", "catalog.js", "tabs.js", "genres.js", "logo.png", "logo-white.png", "logo-mark.png", "manifest.webmanifest",
