@@ -402,6 +402,10 @@ body{padding-left:var(--cpad);padding-right:var(--cpad)}
 /* ============ Favoris et Mon agenda ============ */
 .card-wrap{position:relative;min-width:0;display:flex}
 .card-wrap > .card{flex:1}
+/* spectacle complet : toujours visible, mais grisé */
+.card-wrap.full .poster > .cover,.card-wrap.full .poster > img{filter:grayscale(1);opacity:.5}
+.card-wrap.full h3,.card-wrap.full .meta,.card-wrap.full .meta b,.card-wrap.full .c-tags{color:var(--full)}
+.card-wrap.full .seats{background:var(--ink);color:var(--surface);font-weight:700}
 .fav-btn{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;
   background:rgba(20,18,29,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;transition:transform .12s}
 .fav-btn svg{fill:none;stroke:currentColor;stroke-width:2}
@@ -757,7 +761,6 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
         <option value="alpha">Ordre alphabétique</option>
         <option value="seats">Places restantes</option>
       </select>
-      <label class="toggle" title="Masque les dates sans place restante"><input type="checkbox" id="onlyAvail" checked> <span><span class="lbl-long">Masquer les complets</span><span class="lbl-short">Sans complets</span> <em id="fullCount"></em></span></label>
     </div>
     </div>
     <div class="meta-row">
@@ -937,7 +940,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07d";
+const APP_VERSION = "2026-12-07e";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -1555,7 +1558,7 @@ function buildHaystack(show){
 /* =====================================================================
    État + rendu
 ===================================================================== */
-const state = { shows:[], q:"", cat:"Tout", when:"all", exact:"", sort:"date", onlyAvail:true, view:"cat", source:"", loadedAt:null, loading:false };
+const state = { shows:[], q:"", cat:"Tout", when:"all", exact:"", sort:"date", view:"cat", source:"", loadedAt:null, loading:false };
 let current = null; // { show, dateIdx }
 
 function prepare(rawTabs){
@@ -1588,9 +1591,10 @@ function dateMatches(d){
     default: return true;
   }
 }
-function relevantDates(show){
-  return show.upcoming.filter(d => dateMatches(d) && (!state.onlyAvail || d.remaining>0 || d.unknownSeats));
-}
+function relevantDates(show){ return show.upcoming.filter(dateMatches); }
+const hasSeats = d => d.remaining > 0 || d.unknownSeats;
+// Complet : plus aucune place sur les dates affichées
+function isFull(show){ return !relevantDates(show).some(hasSeats); }
 function filtered(){
   const rawTerms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
   // Chaque mot tapé doit correspondre au DÉBUT d'un mot de la fiche (« hist » → historique,
@@ -1608,14 +1612,14 @@ function filtered(){
   });
 }
 function sortShows(list){
-  const firstDate = s => relevantDates(s)[0]?.date || s.upcoming[0].date;
+  const firstDate = s => { const rd = relevantDates(s); return (rd.find(hasSeats) || rd[0] || s.upcoming[0]).date; };   // prochaine date avec des places
   const seats = s => relevantDates(s).reduce((a,d)=>a+Math.max(0,d.remaining),0);
   const by = {
     date:(a,b)=>firstDate(a)-firstDate(b) || a.display.title.localeCompare(b.display.title,"fr"),
     alpha:(a,b)=>a.display.title.localeCompare(b.display.title,"fr"),
     seats:(a,b)=>seats(b)-seats(a)
   }[state.sort];
-  return list.slice().sort(by);
+  return list.slice().sort((a,b)=>(isFull(a) - isFull(b)) || by(a,b));      // les spectacles complets passent après les autres
 }
 
 function posterHTML(show, big=false){
@@ -1642,13 +1646,14 @@ window.imgFail = imgFail;
 
 function cardHTML(show){
   const rd = relevantDates(show);
-  const next = rd[0];
+  const full = !rd.some(hasSeats);
+  const next = rd.find(hasSeats) || rd[0];                    // la prochaine date où il reste des places
   const total = rd.reduce((a,d)=>a+Math.max(0,d.remaining),0);
   const unknown = rd.every(d=>d.unknownSeats);
   const dd = next.date;
   const when = `${cap(fmt.short.format(dd))}${next.hasTime?", "+timeLabel(dd,true):""}`;
   const fav = FAV.shows.has(show.id), nAg = agendaCountFor(show);
-  return `<div class="card-wrap"><button class="fav-btn${fav ? " on" : ""}" type="button" data-fav="${esc(show.id)}" aria-pressed="${fav}" aria-label="${fav ? "Retirer des favoris" : "Ajouter aux favoris"} : ${esc(show.display.title)}">${HEART}</button>${nAg ? `<span class="ag-flag" title="${plural(nAg, "date dans mon agenda", "dates dans mon agenda")}">${CAL_ICON}${nAg}</span>` : ""}<button class="card" type="button" data-id="${esc(show.id)}">
+  return `<div class="card-wrap${full ? " full" : ""}"><button class="fav-btn${fav ? " on" : ""}" type="button" data-fav="${esc(show.id)}" aria-pressed="${fav}" aria-label="${fav ? "Retirer des favoris" : "Ajouter aux favoris"} : ${esc(show.display.title)}">${HEART}</button>${nAg ? `<span class="ag-flag" title="${plural(nAg, "date dans mon agenda", "dates dans mon agenda")}">${CAL_ICON}${nAg}</span>` : ""}<button class="card" type="button" data-id="${esc(show.id)}"${full ? ` title="Complet : plus de place sur les dates à venir"` : ""}>
     <div class="poster">${posterHTML(show)}${next.unknownSeats?"":`<span class="seats ${seatsClass(next.remaining)}">${next.remaining>0?seatsText(next.remaining)+" le "+next.date.getDate()+" "+fmt.mon.format(next.date):"Complet"}</span>`}</div>
     <div><h3>${esc(show.display.title)}</h3>
     <div class="c-tags">${esc([...show.display.cats, ...show.display.tags].slice(0,3).join(", "))}${show.display.guessed?" ?":""}</div>
@@ -1692,16 +1697,14 @@ function renderRibbon(){
 }
 function render(){
   renderChips();
-  { let n = 0; state.shows.forEach(x=>x.upcoming.forEach(d=>{ if(d.remaining<=0 && !d.unknownSeats) n++; }));
-    $("#fullCount").textContent = `(${n})`; $("#onlyAvail").closest(".toggle").title = n ? `${n} date${n>1?"s":""} complète${n>1?"s":""} ${state.onlyAvail?"masquée":"affichée"}${n>1?"s":""}` : "Aucune date complète pour l’instant"; }
   if(state.loadedAt) renderFoot();
   const list = sortShows(filtered());
   const main = $("#main");
   $("#countLine").textContent = state.shows.length ? (list.length ? plural(list.length,"spectacle","spectacles") + (state.cat==="__fav" ? " en favoris" : state.cat!=="Tout" ? ` en ${state.cat}` : "") : "") : "";
   if(!state.shows.length){ return; }
   if(!list.length){
-    main.innerHTML = `<div class="state"><h2>Aucun spectacle ne correspond</h2><p>Essayez un autre mot-clé, une autre période ou affichez aussi les dates complètes.</p><button class="btn ghost" type="button" id="resetFilters">Effacer les filtres</button></div>`;
-    $("#resetFilters").onclick = ()=>{ state.q=""; $("#q").value=""; $("#searchBox").classList.remove("has-value"); state.cat="Tout"; state.when="all"; $("#when").value="all"; $("#exactDate").hidden=true; state.onlyAvail=false; $("#onlyAvail").checked=false; render(); };
+    main.innerHTML = `<div class="state"><h2>Aucun spectacle ne correspond</h2><p>Essayez un autre mot-clé ou une autre période.</p><button class="btn ghost" type="button" id="resetFilters">Effacer les filtres</button></div>`;
+    $("#resetFilters").onclick = ()=>{ state.q=""; $("#q").value=""; $("#searchBox").classList.remove("has-value"); state.cat="Tout"; state.when="all"; $("#when").value="all"; $("#exactDate").hidden=true; render(); };
     return;
   }
   if(state.view==="cat" && state.cat==="Tout"){
@@ -2092,7 +2095,6 @@ $("#cat").addEventListener("change", e=>{ state.cat = e.target.value; render(); 
 $("#when").onchange = e=>{ state.when=e.target.value; $("#exactDate").hidden = state.when!=="date"; if(state.when==="date") $("#exactDate").focus(); render(); };
 $("#exactDate").onchange = e=>{ state.exact=e.target.value; render(); };
 $("#sort").onchange = e=>{ state.sort=e.target.value; render(); };
-$("#onlyAvail").onchange = e=>{ state.onlyAvail=e.target.checked; render(); };
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ state.view=b.dataset.view; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed", x===b)); render(); });
 $("#main").addEventListener("click", e=>{ const c=e.target.closest(".card[data-id]"); if(c) openShow(c.dataset.id); });
 $("#ribbon").addEventListener("click", e=>{ const c=e.target.closest(".up-item"); if(c) openShow(c.dataset.id, c.dataset.date); });
