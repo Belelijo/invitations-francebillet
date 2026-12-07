@@ -2315,8 +2315,9 @@ document.querySelectorAll(".filters").forEach(el=>{
       const r = await postScript({ action:"setPassword", ancien: old, motDePasse: pw });
       if(r.error || !r.jeton) throw new Error(r.error || "Changement impossible.");
       for(const st of sessStores()){ try{ if(st.getItem("jeton")) st.setItem("jeton", r.jeton); }catch(e){} }   // la session continue avec son nouveau jeton
-      passReset(); passMsg("");
-      toast("Mot de passe changé. Vos autres appareils devront se reconnecter.", 6000);
+      passReset();
+      const done = "Mot de passe changé. Vos autres appareils devront se reconnecter.";
+      if(dlg.open) passMsg(done, "ok"); else toast(done, 6000);   // dans la fenêtre si elle est encore ouverte
     }catch(err){ passMsg(err.message, "err"); }
     finally{ btn.disabled = false; }
   };
