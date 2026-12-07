@@ -162,6 +162,11 @@ a{color:inherit}
 .acc-nm{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);font-weight:600}
 .acc-nm span{white-space:nowrap}
 .acc-row .acc-nm input.acc-name{flex:1;min-width:0;height:34px;border-radius:9px;border:1.5px solid var(--line);background:var(--surface);padding:0 10px;font-size:13.5px;font-weight:400;color:var(--ink)}
+.s-sub{display:grid;gap:8px;background:color-mix(in srgb, var(--surface) 62%, transparent);border:1px solid color-mix(in srgb, var(--tint) 26%, var(--surface));border-radius:14px;padding:10px 12px 12px}
+.s-sub h3{margin:0;font:700 12.5px var(--font-body);text-transform:uppercase;letter-spacing:.04em;color:color-mix(in srgb, var(--tint) 62%, var(--ink))}
+.s-sub h3 small{font-weight:600;opacity:.75}
+.s-sub .acc-list,.s-sub .grp-list{margin:0}
+.s-block .field .acc-msg:empty{display:none}
 .s-block .field input.s-search{height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);padding:0 14px;font-size:14px;width:100%}
 .acc-row .select{height:36px;font-size:13px;padding-right:28px}
 .acc-row .btn,.acc-add .btn{height:36px;padding:0 12px;font-size:13px}
@@ -823,8 +828,8 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     <details class="s-block" id="accountsField" hidden>
       <summary>Comptes</summary>
       <div class="field">
-      <input type="search" class="s-search" id="accSearch" placeholder="Rechercher un compte (identifiant, nom, mode)…" autocomplete="off" aria-label="Rechercher un compte">
-      <div class="acc-list" id="accList"><p class="acc-empty">Chargement…</p></div>
+      <section class="s-sub">
+      <h3>Nouveau compte</h3>
       <div class="acc-add">
         <input type="text" id="accNewLogin" placeholder="identifiant (ex. marie.dupont)" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Identifiant du nouveau compte">
         <input type="text" id="accNewPass" placeholder="mot de passe (8 caractères min.)" autocomplete="new-password" spellcheck="false" aria-label="Mot de passe du nouveau compte">
@@ -833,20 +838,32 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
         <button type="button" class="btn small" id="accAdd">Ajouter</button>
       </div>
       <div><button type="button" class="acc-link" id="accGen">Proposer un mot de passe</button></div>
+      </section>
       <p class="acc-msg" id="accMsg" role="status"></p>
+      <section class="s-sub">
+      <h3>Comptes existants <small id="accCount"></small></h3>
+      <input type="search" class="s-search" id="accSearch" placeholder="Rechercher un compte (identifiant, nom, mode)…" autocomplete="off" aria-label="Rechercher un compte">
+      <div class="acc-list" id="accList"><p class="acc-empty">Chargement…</p></div>
+      </section>
       </div>
     </details>
     <details class="s-block" id="groupsField" hidden>
       <summary>Groupes</summary>
       <div class="field">
       <small>Les membres d’un groupe voient les favoris et l’agenda les uns des autres, et peuvent les comparer. Un compte peut appartenir à plusieurs groupes. Chaque changement est enregistré aussitôt.</small>
-      <input type="search" class="s-search" id="grpSearch" placeholder="Rechercher un groupe ou un membre…" autocomplete="off" aria-label="Rechercher un groupe">
-      <div class="grp-list" id="grpList"><p class="acc-empty">Chargement…</p></div>
+      <section class="s-sub">
+      <h3>Nouveau groupe</h3>
       <div class="grp-add">
         <input type="text" id="grpNewName" maxlength="40" placeholder="nom du nouveau groupe (ex. Famille)" autocomplete="off" aria-label="Nom du nouveau groupe">
         <button type="button" class="btn small" id="grpAdd">Créer le groupe</button>
       </div>
+      </section>
       <p class="acc-msg" id="grpMsg" role="status"></p>
+      <section class="s-sub">
+      <h3>Groupes existants <small id="grpCount"></small></h3>
+      <input type="search" class="s-search" id="grpSearch" placeholder="Rechercher un groupe ou un membre…" autocomplete="off" aria-label="Rechercher un groupe">
+      <div class="grp-list" id="grpList"><p class="acc-empty">Chargement…</p></div>
+      </section>
       </div>
     </details>
     <details class="s-block" id="configBlock">
@@ -922,7 +939,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07k";
+const APP_VERSION = "2026-12-07l";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2306,6 +2323,7 @@ function renderAccounts(list){
       <label class="acc-nm"><span>Nom affiché</span><input type="text" class="acc-name" maxlength="40" value="${esc(a.nom && a.nom !== a.login ? a.nom : "")}" placeholder="nom affiché" autocomplete="off" title="Nom que voient les membres de ses groupes" aria-label="Nom affiché de ${esc(a.login)}"></label>
       <div class="acc-pwbox" hidden><input type="text" placeholder="nouveau mot de passe (8 caractères min.)" spellcheck="false" autocomplete="new-password" aria-label="Nouveau mot de passe de ${esc(a.login)}"><button type="button" class="btn small acc-pwsave">Enregistrer</button></div>
     </div>`).join("") : `<p class="acc-empty">Aucun compte.</p>`;
+  $("#accCount").textContent = list.length ? "(" + list.length + ")" : "";
   filterAdmin("acc");
 }
 /* Recherche dans les réglages : ne garde que les comptes ou les groupes qui contiennent chaque mot tapé */
@@ -2425,6 +2443,7 @@ function renderGroupsAdmin(list){
       <div class="grp-top"><input type="text" class="grp-name" maxlength="40" value="${esc(g.nom)}" aria-label="Nom du groupe"><button type="button" class="btn ghost small grp-del">Supprimer</button></div>
       <div class="ag-members">${ACC_LIST.map(a=>`<label class="mchip"><input type="checkbox" class="grp-m" value="${esc(a.login)}"${g.membres.includes(a.login) ? " checked" : ""}>${esc(label(a))}</label>`).join("")}</div>
     </div>`).join("") : `<p class="acc-empty">Aucun groupe pour l’instant.</p>`;
+  $("#grpCount").textContent = list.length ? "(" + list.length + ")" : "";
   filterAdmin("grp");
 }
 async function loadGroupsAdmin(){
