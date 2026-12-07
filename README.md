@@ -120,6 +120,9 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
     comparaisons. Décocher la case les remet parmi vos dates.
   - Chaque participant voit la date dans son propre agenda, avec la mention « Réservé par … pour vous »
     (il n’y voit que les autres participants qu’il côtoie dans un de ses groupes).
+  - Les autres membres du groupe voient eux aussi la réservation dès que des participants sont indiqués : étiquette
+    verte « Réservé par … avec … » sur le spectacle, dans *Intérêts des amis*, ou dans *Mes dates choisies* /
+    *Favoris sans date* s’ils s’y intéressent déjà. Sans participants, la date reste une simple date choisie.
 - Les données sont rangées par le service dans un fichier Google dédié, créé automatiquement
   (« Invitations spectacles – agendas »), sans toucher au fichier des invitations.
 

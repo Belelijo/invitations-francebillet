@@ -2847,8 +2847,13 @@ function renderAgenda(){
   let html = "";
 
   // 1. Spectacles réservés
+  // (un autre membre peut avoir réservé la même date de son côté : sa réservation et ses participants sont rappelés)
+  const otherResa = e=>{
+    const key = dKey(e.s, e.d), g = agInterest(e.s, friends, allIds).byDate.get(key);
+    return g && g.resa.length ? agTags({ byDate: new Map([[key, { d: g.d, names: [], resa: g.resa }]]), favOnly: [] }, key) : [];
+  };
   if(reserved.length) html += block("resa", "Spectacles réservés", reserved.length,
-    reserved.map(e=>agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, onlyFriend: !e.own, invitedOnly: !e.own, noAdd: true })).join(""));
+    reserved.map(e=>agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, onlyFriend: !e.own, invitedOnly: !e.own, noAdd: true, tags: otherResa(e) })).join(""));
 
   // 2. Mes dates choisies : les correspondances avec les amis sont signalées d'office, une étiquette par groupe de personnes
   if(mine.length){
@@ -2857,7 +2862,7 @@ function renderAgenda(){
       const m = cap(fmt.monLong.format(e.d.date)) + " " + e.d.date.getFullYear();
       if(m !== month){ inner += `<h3 class="ag-month">${esc(m)}</h3>`; month = m; }
       const key = dKey(e.s, e.d), it = agInterest(e.s, friends, allIds), same = it.byDate.get(key), tags = [];
-      if(same) tags.push(`<span class="ag-tag ok" title="Même date que vous">${agPeople(same.names, true)}</span>`);
+      if(same && same.names.length) tags.push(`<span class="ag-tag ok" title="Même date que vous">${agPeople(same.names, true)}</span>`);
       inner += agendaRow(e, { invites: inv, conflict: perDay[dayKey(e.d.date)] > 1, tags: tags.concat(agTags(it, key)) });
     });
     html += block("dates", "Mes dates choisies", mine.length, inner);
@@ -2892,10 +2897,16 @@ const upcomingShow = sid => state.shows.find(x=>x.id === sid && x.upcoming.lengt
 function agFriends(R){
   const me = myLogin(), out = {};
   myGroupsList().forEach(g=>g.membres.forEach(m=>{
-    if(m.login !== me && !out[m.login]) out[m.login] = { n: m.nom || m.login, dates: new Set((m.dates || []).filter(k=>!R.has(k))), shows: new Set(m.shows || []) };
+    if(m.login === me || out[m.login]) return;
+    // ses réservations confirmées dont les participants sont indiqués et dont je ne fais pas partie
+    // (celles où je figure sont dans « Spectacles réservés ») : date → identifiants des participants
+    const resa = new Map();
+    Object.keys(m.resa || {}).forEach(k=>{ const avec = (m.resa[k] || {}).avec || []; if(avec.length && !avec.includes(me)) resa.set(k, avec); });
+    out[m.login] = { n: m.nom || m.login, dates: new Set((m.dates || []).filter(k=>!R.has(k))), shows: new Set(m.shows || []), resa };
   }));
   const dn = displayNames(out);
   Object.keys(out).forEach(id=>{ out[id].n = dn[id]; });
+  Object.values(out).forEach(f=>f.resa.forEach((avec, k)=>f.resa.set(k, avec.map(x=>out[x] ? out[x].n : x))));   // participants : noms affichés
   return out;
 }
 // Qui s'intéresse à un spectacle : par date choisie, ou en favori sans date
@@ -2904,11 +2915,14 @@ function agInterest(sh, friends, ids){
   ids.forEach(id=>{
     const f = friends[id]; let dated = false;
     sh.upcoming.forEach(d=>{
-      const k = dKey(sh, d); if(!f.dates.has(k)) return;
-      dated = true; if(!byDate.has(k)) byDate.set(k, { d, names: [] }); byDate.get(k).names.push(f.n);
+      const k = dKey(sh, d), avec = f.resa.get(k); if(!f.dates.has(k) && !avec) return;
+      dated = true; if(!byDate.has(k)) byDate.set(k, { d, names: [], resa: [] });
+      if(avec) byDate.get(k).resa.push({ by: f.n, avec }); else byDate.get(k).names.push(f.n);
     });
     if(dated || f.shows.has(sh.id)){ count++; if(!dated) favOnly.push(f.n); }
   });
+  // un participant d'une réservation n'est pas répété parmi ceux qui ont simplement choisi la date
+  byDate.forEach(g=>{ if(g.resa.length) g.names = g.names.filter(n=>!g.resa.some(r=>r.avec.includes(n))); });
   return { byDate, favOnly, count };
 }
 const agPeople = (names, me) => { const n = names.length + (me ? 1 : 0); return (n > 1 ? `<b>${n} personnes</b> : ` : "") + esc(names.join(", ")) + (me ? " + vous" : ""); };
@@ -2916,7 +2930,9 @@ const agPeople = (names, me) => { const n = names.length + (me ? 1 : 0); return 
 function agTags(it, skipKey){
   const tags = [];
   [...it.byDate.entries()].sort((a,b)=>a[1].d.date - b[1].d.date).forEach(([k, g])=>{
-    if(k === skipKey) return;
+    // réservation confirmée par un membre de mes groupes, avec ses participants
+    g.resa.forEach(r=>tags.push(`<span class="ag-tag ok" title="Réservation confirmée par un membre de vos groupes">Réservé par ${esc(r.by)} avec ${esc(listFr(r.avec))}${k === skipKey ? "" : " · " + esc(fmt.short.format(g.d.date))}</span>`));
+    if(k === skipKey || !g.names.length) return;
     tags.push(`<span class="ag-tag info" title="${skipKey ? "Même spectacle, autre date" : "Date choisie"}">${agPeople(g.names, false)} · ${esc(fmt.short.format(g.d.date))}</span>`);
   });
   if(it.favOnly.length) tags.push(`<span class="ag-tag info" title="En favori, sans date choisie">♥ ${agPeople(it.favOnly, false)}</span>`);
