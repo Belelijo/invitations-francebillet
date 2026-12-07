@@ -121,7 +121,8 @@ a{color:inherit}
 #aConfig{margin-top:4px}
 .a-inline{display:flex;align-items:center;gap:10px}
 .a-inline label{white-space:nowrap;flex-shrink:0}
-.a-inline input{flex:1;min-width:0}
+.a-inline input{flex:0 1 15em;min-width:0}
+.a-inline .a-ok{flex-shrink:0;font-size:13.5px;font-weight:600;color:var(--ok)}
 .a-row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .s-block .a-row3 input[type=password]{padding:0 12px;font-size:14px}
 #aConfig .acc-msg:empty{display:none}
@@ -807,7 +808,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     <details class="s-block" id="aConfig">
       <summary>Configuration</summary>
       <div class="field">
-        <div class="a-inline"><label for="aName">Nom affiché :</label><input type="text" id="aName" maxlength="40" placeholder="ex. Marie D." autocomplete="off"></div>
+        <div class="a-inline"><label for="aName">Nom affiché :</label><input type="text" id="aName" maxlength="40" placeholder="ex. Marie D." autocomplete="off"><span class="a-ok" id="aNameOk" role="status"></span></div>
         <small id="aGroups"></small>
         <p class="acc-msg" id="aNameMsg" role="status"></p>
       </div>
@@ -2281,10 +2282,12 @@ document.querySelectorAll(".filters").forEach(el=>{
   // Enregistré tout seul : en quittant le champ, avec Entrée, ou en fermant la fenêtre
   // Le résultat s'affiche dans la fenêtre « Mon compte » (une étiquette passerait derrière elle) ;
   // l'étiquette ne sert que si la fenêtre a été fermée entre-temps.
+  // Réussite : « modifié » en vert à droite du champ ; échec : message sous le champ.
   const nameMsg = (t, kind, ms)=>{
-    const el = $("#aNameMsg");
+    const el = $("#aNameMsg"), ok = kind === "ok";
     if(t && !dlg.open){ toast(t, ms); t = ""; }
-    el.textContent = t || ""; el.className = "acc-msg" + (kind ? " " + kind : "");
+    $("#aNameOk").textContent = t && ok ? "modifié" : "";
+    el.textContent = ok ? "" : (t || ""); el.className = "acc-msg" + (kind ? " " + kind : "");
   };
   const saveName = async ()=>{
     const el = $("#aName"), nom = el.value.replace(/\s+/g, " ").trim().slice(0, 40);
