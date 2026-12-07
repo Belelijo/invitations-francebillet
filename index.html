@@ -157,7 +157,12 @@ a{color:inherit}
 .acc-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .acc-who{min-width:0}
 .acc-who b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acc-who small{color:var(--ink-2);font-size:12px}
+.acc-who small{color:var(--ink-2);font-size:12px;display:block}
+.acc-row[hidden],.grp-row[hidden]{display:none}
+.acc-nm{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);font-weight:600}
+.acc-nm span{white-space:nowrap}
+.acc-row .acc-nm input.acc-name{flex:1;min-width:0;height:34px;border-radius:9px;border:1.5px solid var(--line);background:var(--surface);padding:0 10px;font-size:13.5px;font-weight:400;color:var(--ink)}
+.s-block .field input.s-search{height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);padding:0 14px;font-size:14px;width:100%}
 .acc-row .select{height:36px;font-size:13px;padding-right:28px}
 .acc-row .btn,.acc-add .btn{height:36px;padding:0 12px;font-size:13px}
 .acc-pwbox{grid-column:1/-1;display:flex;gap:8px}
@@ -818,7 +823,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
     <details class="s-block" id="accountsField" hidden>
       <summary>Comptes</summary>
       <div class="field">
-      <small>Ami : consultation, avec favoris et agenda synchronisés et partagés avec ses groupes. Collaborateur : en plus, réservation et fichier. Administrateur : tout, y compris ces réglages. Les mots de passe sont chiffrés : on peut les remplacer, pas les relire.</small>
+      <input type="search" class="s-search" id="accSearch" placeholder="Rechercher un compte (identifiant, nom, mode)…" autocomplete="off" aria-label="Rechercher un compte">
       <div class="acc-list" id="accList"><p class="acc-empty">Chargement…</p></div>
       <div class="acc-add">
         <input type="text" id="accNewLogin" placeholder="identifiant (ex. marie.dupont)" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Identifiant du nouveau compte">
@@ -835,6 +840,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       <summary>Groupes</summary>
       <div class="field">
       <small>Les membres d’un groupe voient les favoris et l’agenda les uns des autres, et peuvent les comparer. Un compte peut appartenir à plusieurs groupes. Chaque changement est enregistré aussitôt.</small>
+      <input type="search" class="s-search" id="grpSearch" placeholder="Rechercher un groupe ou un membre…" autocomplete="off" aria-label="Rechercher un groupe">
       <div class="grp-list" id="grpList"><p class="acc-empty">Chargement…</p></div>
       <div class="grp-add">
         <input type="text" id="grpNewName" maxlength="40" placeholder="nom du nouveau groupe (ex. Famille)" autocomplete="off" aria-label="Nom du nouveau groupe">
@@ -916,7 +922,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
 /* =====================================================================
    Configuration
 ===================================================================== */
-const APP_VERSION = "2026-12-07j";
+const APP_VERSION = "2026-12-07k";
 const DEFAULTS = { refreshMinutes:2, sheetId:"", apiKey:"", maxTabs:0, horizonDays:240, wikipedia:true, billetreduc:true, corsProxy:"", scriptUrl:"" };
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -2030,6 +2036,7 @@ function openSettings(){
   $("#groupsField").hidden = accF.hidden;
   // par défaut : tous les blocs repliés
   document.querySelectorAll("#settings .s-block").forEach(b=>{ b.open = false; });
+  $("#accSearch").value = ""; $("#grpSearch").value = "";
   if(!accF.hidden){ grpMsg(""); loadGroupsAdmin(); }
   $("#sCopy").value = String(state.copyright != null ? state.copyright : (cfg.copyright || ""));
   // avec le service de données, la clé d'API et le relais ne servent plus : champs masqués
@@ -2292,12 +2299,53 @@ function renderAccounts(list){
   if(GRP_LIST) renderGroupsAdmin(GRP_LIST);
   $("#accList").innerHTML = list.length ? list.map(a=>`
     <div class="acc-row" data-login="${esc(a.login)}">
-      <div class="acc-who"><b>${esc(a.login)}${a.login === me ? " (vous)" : ""}</b><small>${a.nom && a.nom !== a.login ? esc(a.nom) + " · " : ""}${a.sessions ? plural(a.sessions, "session ouverte", "sessions ouvertes") : "aucune session ouverte"}</small></div>
+      <div class="acc-who"><b>${esc(a.login)}${a.login === me ? " (vous)" : ""}</b><small>${a.sessions ? plural(a.sessions, "session ouverte", "sessions ouvertes") : "aucune session ouverte"}</small></div>
       <select class="select acc-role" aria-label="Mode de ${esc(a.login)}">${["ami","collaborateur","admin"].map(r=>`<option value="${r}"${a.role === r ? " selected" : ""}>${cap(ROLE_LABEL[r])}</option>`).join("")}</select>
       <button type="button" class="btn ghost small acc-pw">Mot de passe</button>
       <button type="button" class="btn ghost small acc-del"${a.login === me ? " disabled title=\"Vous ne pouvez pas supprimer votre propre compte\"" : ""}>Supprimer</button>
+      <label class="acc-nm"><span>Nom affiché</span><input type="text" class="acc-name" maxlength="40" value="${esc(a.nom && a.nom !== a.login ? a.nom : "")}" placeholder="nom affiché" autocomplete="off" title="Nom que voient les membres de ses groupes" aria-label="Nom affiché de ${esc(a.login)}"></label>
       <div class="acc-pwbox" hidden><input type="text" placeholder="nouveau mot de passe (8 caractères min.)" spellcheck="false" autocomplete="new-password" aria-label="Nouveau mot de passe de ${esc(a.login)}"><button type="button" class="btn small acc-pwsave">Enregistrer</button></div>
     </div>`).join("") : `<p class="acc-empty">Aucun compte.</p>`;
+  filterAdmin("acc");
+}
+/* Recherche dans les réglages : ne garde que les comptes ou les groupes qui contiennent chaque mot tapé */
+function filterAdmin(kind){
+  const input = $(kind === "acc" ? "#accSearch" : "#grpSearch"), list = $(kind === "acc" ? "#accList" : "#grpList");
+  const words = norm(input.value).split(" ").filter(Boolean);
+  let shown = 0; const rows = [...list.querySelectorAll(kind === "acc" ? ".acc-row" : ".grp-row")];
+  rows.forEach(row=>{
+    let hay;
+    if(kind === "acc"){
+      const a = ACC_LIST.find(x=>x.login === row.dataset.login) || {};
+      hay = norm([a.login, a.nom, ROLE_LABEL[a.role], row.querySelector(".acc-name").value].join(" "));
+    } else {
+      const g = (GRP_LIST || []).find(x=>x.id === row.dataset.id) || { membres: [] };
+      hay = norm([row.querySelector(".grp-name").value].concat(g.membres.map(l=>{ const a = ACC_LIST.find(x=>x.login === l) || {}; return l + " " + (a.nom || ""); })).join(" "));
+    }
+    row.hidden = !words.every(w=>(" " + hay).includes(" " + w));
+    if(!row.hidden) shown++;
+  });
+  let none = list.querySelector(".s-none");
+  if(rows.length && !shown){ if(!none){ none = document.createElement("p"); none.className = "acc-empty s-none"; list.appendChild(none); } none.textContent = "Aucun résultat pour cette recherche."; }
+  else if(none) none.remove();
+}
+// Nom affiché d'un compte, changé par l'administrateur : enregistré en quittant le champ, sans redessiner la liste
+async function saveAccName(row){
+  const login = row.dataset.login, input = row.querySelector(".acc-name"), a = ACC_LIST.find(x=>x.login === login);
+  const nom = input.value.replace(/\s+/g, " ").trim().slice(0, 40);
+  if(!a || nom === (a.nom && a.nom !== a.login ? a.nom : "")) return;
+  accMsg("Enregistrement…");
+  try{
+    const r = await postScript({ action:"saveAccount", login, role: a.role, nom });
+    if(r.error) throw new Error(r.error);
+    a.nom = nom;
+    if(r.jeton){                                   // mon propre compte : la session est renouvelée
+      const remember = (()=>{ try{ return !!localStorage.getItem("jeton"); }catch(e){ return true; } })();
+      saveSession({ jeton: r.jeton, login, role: r.role, nom }, remember);
+    }
+    if(GRP_LIST) renderGroupsAdmin(GRP_LIST);
+    accMsg(nom ? `Nom affiché de ${login} : ${nom}.` : `Nom affiché de ${login} retiré : son identifiant sera affiché.`, "ok");
+  }catch(err){ accMsg(err.message, "err"); }
 }
 async function accountsCall(body, okText){
   accMsg("Enregistrement…");
@@ -2321,6 +2369,7 @@ async function loadAccounts(){
 (function initAccounts(){
   const box = $("#accountsField");
   box.addEventListener("change", e=>{
+    const nm = e.target.closest(".acc-name"); if(nm){ saveAccName(nm.closest(".acc-row")); return; }
     const sel = e.target.closest(".acc-role"); if(!sel) return;
     const login = sel.closest(".acc-row").dataset.login;
     accountsCall({ action:"saveAccount", login, role: sel.value }, `Mode de ${login} : ${ROLE_LABEL[sel.value]}.`)
@@ -2344,6 +2393,9 @@ async function loadAccounts(){
     }
   });
   $("#accGen").onclick = ()=>{ $("#accNewPass").value = proposePassword(); };
+  $("#accSearch").addEventListener("input", ()=>filterAdmin("acc"));
+  $("#grpSearch").addEventListener("input", ()=>filterAdmin("grp"));
+  $("#grpSearch").addEventListener("keydown", e=>{ if(e.key === "Enter") e.preventDefault(); });
   $("#accAdd").onclick = ()=>{
     const login = $("#accNewLogin").value.trim().toLowerCase(), pw = $("#accNewPass").value.trim(), role = $("#accNewRole").value;
     if(!login){ accMsg("Saisissez un identifiant.", "err"); return; }
@@ -2356,7 +2408,8 @@ async function loadAccounts(){
   box.addEventListener("keydown", e=>{
     if(e.key !== "Enter") return;
     e.preventDefault();
-    if(e.target.closest(".acc-pwbox")) e.target.closest(".acc-pwbox").querySelector(".acc-pwsave").click();
+    if(e.target.closest(".acc-name")) e.target.blur();
+    else if(e.target.closest(".acc-pwbox")) e.target.closest(".acc-pwbox").querySelector(".acc-pwsave").click();
     else if(e.target.closest(".acc-add")) $("#accAdd").click();
   });
 })();
@@ -2372,6 +2425,7 @@ function renderGroupsAdmin(list){
       <div class="grp-top"><input type="text" class="grp-name" maxlength="40" value="${esc(g.nom)}" aria-label="Nom du groupe"><button type="button" class="btn ghost small grp-del">Supprimer</button></div>
       <div class="ag-members">${ACC_LIST.map(a=>`<label class="mchip"><input type="checkbox" class="grp-m" value="${esc(a.login)}"${g.membres.includes(a.login) ? " checked" : ""}>${esc(label(a))}</label>`).join("")}</div>
     </div>`).join("") : `<p class="acc-empty">Aucun groupe pour l’instant.</p>`;
+  filterAdmin("grp");
 }
 async function loadGroupsAdmin(){
   try{ const r = await postScript({ action:"listGroups" }); if(r.error) throw new Error(r.error); renderGroupsAdmin(r.groupes || []); grpMsg(""); }

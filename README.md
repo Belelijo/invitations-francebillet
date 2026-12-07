@@ -63,7 +63,7 @@ Ce script ne sert aucune page : les visiteurs n’ont affaire qu’au site web.
 
 - **Gestion des comptes : Réglages › Comptes** (connecté en administrateur) : ajouter un compte (identifiant,
   mot de passe, nom affiché facultatif, mode), changer son mode ou son mot de passe (« Proposer un mot de passe »
-  en génère un), le supprimer. Un compte par personne : c’est lui qui porte l’agenda.
+  en génère un), son nom affiché, le supprimer. Une zone de recherche retrouve un compte ou un groupe. Un compte par personne : c’est lui qui porte l’agenda.
 - Chacun peut changer son **nom affiché** (celui que voient ses groupes) dans « Mon compte ».
 - Chacun peut aussi y **changer son mot de passe** (« Changer mon mot de passe » : l’actuel est demandé, 8 caractères
   au minimum) ; ses autres appareils sont alors déconnectés. L’administrateur peut toujours le remplacer.
