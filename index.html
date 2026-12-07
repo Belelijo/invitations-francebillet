@@ -809,6 +809,7 @@ dialog.sheet::backdrop{background:rgba(12,10,20,.55)}
       <div class="field">
         <div class="a-inline"><label for="aName">Nom affiché :</label><input type="text" id="aName" maxlength="40" placeholder="ex. Marie D." autocomplete="off"></div>
         <small id="aGroups"></small>
+        <p class="acc-msg" id="aNameMsg" role="status"></p>
       </div>
       <form id="aPassForm" class="field" novalidate>
         <label for="aPassOld">Changer mon mot de passe :</label>
@@ -2278,6 +2279,13 @@ document.querySelectorAll(".filters").forEach(el=>{
   };
   // Nom sous lequel mes groupes me voient
   // Enregistré tout seul : en quittant le champ, avec Entrée, ou en fermant la fenêtre
+  // Le résultat s'affiche dans la fenêtre « Mon compte » (une étiquette passerait derrière elle) ;
+  // l'étiquette ne sert que si la fenêtre a été fermée entre-temps.
+  const nameMsg = (t, kind, ms)=>{
+    const el = $("#aNameMsg");
+    if(t && !dlg.open){ toast(t, ms); t = ""; }
+    el.textContent = t || ""; el.className = "acc-msg" + (kind ? " " + kind : "");
+  };
   const saveName = async ()=>{
     const el = $("#aName"), nom = el.value.replace(/\s+/g, " ").trim().slice(0, 40);
     if(!logged() || nom === (el.dataset.saved || "")) return;
@@ -2287,9 +2295,10 @@ document.querySelectorAll(".filters").forEach(el=>{
       if(r.error) throw new Error(r.error);
       setAccountName(r.nom); el.dataset.saved = r.nom;
       if(document.activeElement !== el) el.value = r.nom;
-      toast(`Nom enregistré : ${r.nom}.`); loadGroups(true);
-    }catch(err){ el.dataset.saved = ""; toast("Nom non enregistré : " + err.message, 6000); }
+      nameMsg(`Nom modifié : ${r.nom}.`, "ok"); loadGroups(true);
+    }catch(err){ el.dataset.saved = ""; nameMsg("Nom non enregistré : " + err.message, "err", 6000); }
   };
+  $("#aName").addEventListener("input", ()=>nameMsg(""));
   $("#aName").addEventListener("change", saveName);
   $("#aName").addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); saveName(); } });
   dlg.addEventListener("close", saveName);
@@ -2312,7 +2321,7 @@ document.querySelectorAll(".filters").forEach(el=>{
     finally{ btn.disabled = false; }
   };
   $("#aPassForm").addEventListener("submit", e=>{ e.preventDefault(); savePass(); });
-  dlg.addEventListener("close", ()=>{ passReset(); passMsg(""); $("#aConfig").open = false; });   // bloc replié à chaque ouverture
+  dlg.addEventListener("close", ()=>{ passReset(); passMsg(""); nameMsg(""); $("#aConfig").open = false; });   // bloc replié à chaque ouverture
 })();
 
 /* ---------- Gestion des comptes (administrateur) ---------- */
