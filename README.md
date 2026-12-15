@@ -148,7 +148,16 @@ service, onglets lus, horizon d’affichage, BilletRéduc, Wikipédia) et **Diag
 - Le badge « Powered by Netlify » que Netlify ajoute aux sites gratuits est masqué par une règle de style
   (`#nl-badge-frame`) ; l’option officielle se trouve dans Project configuration › General (offres payantes).
 - Les données sont relues toutes les 2 minutes tant que la page est affichée (`refreshMinutes` dans `config.js`).
-- Une date sans année est comptée dans l’année en cours (écrire « 15/01/27 » pour l’année suivante).
+- Une date sans année est comptée dans l’année en cours. Autour du Nouvel An, elle passe à l’année voisine
+  quand cela la rapproche d’aujourd’hui : « 11/01 » lu en décembre est en janvier prochain (à moins de 65 jours,
+  ou de six mois si l’onglet a d’autres dates proches). Écrire « 15/06/27 » pour une date plus lointaine.
+- **La salle est celle du fichier** : dernière partie du titre de l’onglet, « Inscriptions - SPECTACLE - Salle »
+  (cellule A1, ou une des lignes suivantes de la colonne A). Elle l’emporte toujours sur le catalogue et sur les
+  fiches trouvées en ligne. `catalog.js` (table `VENUES` et fiches) ne fait que soigner son nom et donner l’adresse.
+- **Fiche, affiche et lien de réservation suivent la salle** : le service cherche la fiche BilletRéduc du spectacle
+  *dans cette salle*. S’il n’existe qu’une fiche pour une autre salle (tournée, reprise), seuls l’accroche, la durée,
+  la distribution et la vidéo en sont repris ; l’affiche est alors cherchée sur le site de la salle ou sur une page
+  qui cite la salle, et à défaut le spectacle s’affiche sans affiche plutôt qu’avec celle d’une autre salle.
 - Chaque tableau de réservation doit avoir sa ligne « Reste » ; les tableaux sans « Reste », les lignes
   et colonnes masquées et les dates écrites dans la couleur du fond (anciens tableaux) sont ignorés.
 - Affiches : `catalog.js` (vérifiées à la main) en priorité, puis recherche automatique par le service

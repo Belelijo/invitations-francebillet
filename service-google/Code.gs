@@ -15,7 +15,7 @@ const SHEET_ID = "A-REMPLACER";
 // ⚙ Adresse de votre site web (ex. "https://invitations-francebillet.netlify.app"), sans « / » final.
 // Facultative : affichée par liensAcces et sur la page du service ; le site fonctionne même si elle reste vide.
 const APP_URL = "https://belelijo.github.io/invitations-francebillet";
-const SCRIPT_VERSION = "2026-12-07d";   // affichée par le diagnostic de l'appli
+const SCRIPT_VERSION = "2026-12-15a";   // affichée par le diagnostic de l'appli
 let TRACE = null;                        // journal des requêtes en mode diagnostic
 // Une requête en échec (site injoignable, délai…) ne doit jamais faire échouer tout le lot
 const FAILED = { getResponseCode: () => 0, getContentText: () => "", getHeaders: () => ({}), getBlob: () => ({ getBytes: () => [] }) };
@@ -479,9 +479,10 @@ function purgeSessions() {
    remplie qui n'est ni une date, ni un en-tête, ni un nombre est remplacée par « • » (la ligne reste
    « occupée », ce qui suffit pour compter les places et trouver la première ligne libre). */
 function sanitizeRows(rows) {
-  return (rows || []).map((row, r) => row.map(v => {
+  return (rows || []).map((row, r) => row.map((v, c) => {
     v = String(v == null ? "" : v);
     if (!v.trim() || r < 2) return v;
+    if (r < 5 && c === 0 && /^\s*(inscriptions?|invitations?)\b/i.test(v)) return v;            // titre « Inscriptions - SPECTACLE - Salle » placé plus bas
     if (/^\s*(?:[a-zéèûô.]+\s+)?\d{1,2}\s*\/\s*\d{1,2}/i.test(v)) return v;                 // date
     if (/^\s*(nom|pr[ée]nom|nb|nombre|mail|e-mail|t[ée]l|reste|complet|merci|places?)\b/i.test(v)) return v;  // en-têtes
     if (/^\s*-?\d+([.,]\d+)?\s*$/.test(v)) return v;                                           // nombres
@@ -523,13 +524,14 @@ function route(p) {
   if (p.action === "br") {
     const names = String(p.names || "").split("|").map(s => s.trim()).slice(0, 20);
     const venues = String(p.venues || "").split("|").map(s => s.trim());
-    return brBatch(names, venues, p.nocache === "1");
+    const hints = String(p.titles || "").split("|").map(s => s.trim());
+    return brBatch(names, venues, p.nocache === "1", 0, hints);
   }
   if (p.action === "ping") return { ok: true, version: SCRIPT_VERSION, time: new Date().toISOString() };
   if (p.action === "diag") {
     TRACE = [];
     const t0 = Date.now();
-    const r = brBatch([String(p.name || "")], [String(p.venue || "")], true).list[0];
+    const r = brBatch([String(p.name || "")], [String(p.venue || "")], true, 0, [String(p.title || "")]).list[0];
     const out = { version: SCRIPT_VERSION, ms: Date.now() - t0, result: r, requests: TRACE };
     TRACE = null;
     return out;
@@ -683,19 +685,43 @@ function matchScore(name, cand) {
   const union = {}; A.concat(B).forEach(x => union[x] = 1);
   return 1 + hit / Object.keys(union).length;
 }
-function searchUrls(name) {
+/* Salles : deux noms désignent la même salle quand les mots significatifs du plus court sont tous dans l'autre
+   (« Européen » = « L'Européen », « Scène Montparnasse (ex Grand Point Virgule) » = « La Scène Montparnasse »).
+   Un nom fait seulement de mots passe-partout (« Comédie de Paris ») doit correspondre mot pour mot. */
+const VENUE_STOP = ["LE", "LA", "LES", "L", "DE", "DU", "DES", "D", "EX", "THEATRE", "PARIS", "SALLE", "A", "AU", "ET"];
+function venueToks(s) { return norm(s).split(" ").filter(x => x && VENUE_STOP.indexOf(x) < 0); }
+function sameVenue(a, b) {
+  const bare = s => norm(s).replace(/^(LE|LA|LES|L) /, "");
+  if (bare(a) && bare(a) === bare(b)) return true;
+  const A = venueToks(a), B = venueToks(b);
+  if (!A.length || !B.length) return false;
+  const s = A.length <= B.length ? A : B, l = s === A ? B : A;
+  if (!s.every(x => l.indexOf(x) >= 0 || l.some(y => near(x, y)))) return false;
+  return s.length === l.length || s.some(x => GENERIC_VENUE.indexOf(x) < 0);
+}
+function searchUrls(name, hint) {
   const slug = slugify(name);
   const q = encodeURIComponent("site:billetreduc.com " + name);
   const q2 = encodeURIComponent("billetreduc " + name);
-  return [
-    BR + "/spectacle-" + slug + ".htm",                      // recherche BilletRéduc (artistes, auteurs)
+  const words = s => String(s).replace(/[^\p{L}\p{N}'’]+/gu, " ").replace(/\s+/g, " ").trim();   // la recherche BilletRéduc bute sur la ponctuation
+  const urls = [
+    BR + "/search?searchString=" + encodeURIComponent(words(name)),  // recherche BilletRéduc
     BR + "/artiste/" + slug,                                  // page artiste
     "https://www.bing.com/search?q=" + q + "&setlang=fr&cc=FR",
     "https://lite.duckduckgo.com/lite/?q=" + q,
     "https://www.mojeek.com/search?q=" + q2
   ];
+  // onglet « ARTISTE - SPECTACLE » : la page de l'artiste (ses deux premiers mots) liste toutes ses fiches
+  const w = words(name).split(" ");
+  if (w.length > 2) urls.splice(2, 0, BR + "/artiste/" + slugify(w.slice(0, 2).join(" ")));
+  // titre complet lu dans le fichier (« MARC ROUGE "REVIENT SUR SITE" ») : seconde recherche, plus précise
+  if (hint && norm(hint) !== norm(name)) urls.splice(1, 0, BR + "/search?searchString=" + encodeURIComponent(words(hint)));
+  return urls;
 }
 function candidates(html) {
+  // page de recherche BilletRéduc : seuls les résultats comptent, pas les liens du menu
+  const sp = html.indexOf('id="search-page"');
+  if (sp > 0) html = html.slice(sp);
   html = html.replace(/%2F/gi, "/").replace(/%3A/gi, ":").replace(/%2D/gi, "-").replace(/\\u002f/gi, "/");
   const out = [], seen = {};
   const re = /\/spectacle\/([a-z0-9-]+?)-(\d{4,7})(?=["'#?\/&\s<])/g;
@@ -713,6 +739,9 @@ function candidates(html) {
   }
   const re3 = /\/spectacle\/[a-z0-9-]+?-(\d{4,7})"[^>]*>\s*<img[^>]*alt="Affiche de ([^"]+)"/g;
   while ((m = re3.exec(html))) out.forEach(c => { if (c.id === m[1]) c.alt = decode(m[2]); });
+  // cartes de la recherche : le titre exact figure sur l'image, avant le lien
+  const re4 = /id="event_(\d{4,7})"[\s\S]{0,1500}?alt="Affiche de ([^"]+)"/g;
+  while ((m = re4.exec(html))) out.forEach(c => { if (c.id === m[1] && !c.alt) c.alt = decode(m[2]); });
   return out;
 }
 const VOCAB = ["One man show","One woman show","Stand up","Seul en scène","Duo d'humoristes","Plateau d'humoristes","Comedy club","Improvisation","Imitation","Sketch","Humour",
@@ -794,8 +823,11 @@ function youtubeCandidates(html) {
 function videoSearch(items) {
   if (!items.length) return [];
   const reqs = [], own = [];
+  // mots du titre complet du fichier absents du nom de l'onglet (« BLANCA LI » pour l'onglet « CASSE-NOISETTE ») :
+  // ils précisent la recherche et départagent les vidéos de spectacles homonymes
+  const extra = items.map(t => { const A = toks(t.n); return toks(t.h || "").filter(x => A.indexOf(x) < 0 && !A.some(y => near(x, y))); });
   items.forEach((t, k) => {
-    const q = t.n + " spectacle";
+    const q = t.n + (extra[k].length ? " " + extra[k].join(" ") : "") + " spectacle";
     ["https://www.youtube.com/results?hl=fr&gl=FR&search_query=" + encodeURIComponent(q),
      "https://www.bing.com/search?setlang=fr&cc=FR&q=" + encodeURIComponent("site:youtube.com " + t.n),
      "https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent("site:youtube.com " + t.n)].forEach(u => { reqs.push(fetchOpts(u)); own.push(k); });
@@ -806,7 +838,12 @@ function videoSearch(items) {
     if (r.getResponseCode() !== 200) return;
     const k = own[j];
     youtubeCandidates(r.getContentText()).slice(0, 12).forEach(c => {
-      const sc = videoTitleScore(items[k].n, c.title);
+      let sc = videoTitleScore(items[k].n, c.title);
+      if (sc > 0 && extra[k].length) {
+        const B = toks(c.title), part = extra[k].filter(x => B.indexOf(x) >= 0).length / extra[k].length;
+        if (!items[k].sure && part < 0.5) sc = 0;          // sans fiche, la vidéo doit citer le titre complet du fichier
+        else sc += 0.5 * part;
+      }
       if (sc > best[k].score) best[k] = { id: c.id, score: sc };
     });
   });
@@ -820,10 +857,15 @@ function imageSearch(items) {
   const cands = rs.map((r, k) => {
     if (r.getResponseCode() !== 200) return [];
     const html = r.getContentText().replace(/&quot;/g, '"'), re = /"murl":"(https?:[^"]+)"[\s\S]{0,600}?"t":"([^"]*)"/g, out = [];
+    // salle connue : l'image doit la citer (titre ou adresse), sinon c'est peut-être l'affiche d'une autre salle ou d'un homonyme
+    const vt = venueToks(items[k].v || "").filter(x => x.length >= 4 && GENERIC_VENUE.indexOf(x) < 0);
     let m;
     while ((m = re.exec(html)) && out.length < 6) {
       const title = decode(m[2]);
-      if (matchScore(items[k].n, title) > 0 && !/logo|favicon/i.test(m[1])) out.push({ poster: m[1], title: title });
+      if (matchScore(items[k].n, title) < 1 || /logo|favicon/i.test(m[1]) || NOT_POSTER.test(hostOf(m[1]))) continue;
+      const where = norm(title + " " + m[1]);
+      if (items[k].v && !(vt.length ? vt.every(x => where.indexOf(x) >= 0) : where.indexOf(norm(items[k].v)) >= 0)) continue;
+      out.push({ poster: m[1], title: title });
     }
     return out;
   });
@@ -849,50 +891,81 @@ function parseEvent(html) {
   const h2s = [], re = /<h2[^>]*>([\s\S]{20,400}?)<\/h2>/g;
   let m;
   while ((m = re.exec(html))) h2s.push(decode(m[1].replace(/<[^>]+>/g, "")));
-  info.description = h2s.find(t => t.length > 25 && t.length < 260 && !/avis|distribution|photos|vid[ée]o|classement|lieu|s[ée]ances|propos|pourquoi|spectacles dans|tu pourrais/i.test(t))
-    || meta(html, "og:description").replace(/\s*Tarifs, infos et réservation en ligne\.?$/i, "");
+  // Accroche : le sous-titre de la présentation ; s'il s'arrête au milieu d'une phrase, la première ligne du texte la termine
+  const dt = html.match(/<h2[^>]*id="event-description-title"[^>]*>([\s\S]*?)<\/h2>/);
+  let desc = dt ? decode(dt[1].replace(/<[^>]+>/g, " ")) : "";
+  if (desc && !/[.!?…»"”]$/.test(desc)) {
+    const tx = html.match(/id="event-description-text"[^>]*>\s*<div>([\s\S]*?)<\/div>/);
+    const next = tx ? decode(tx[1].replace(/<[^>]+>/g, " ")) : "";
+    if (next && next.length < 220) desc += " " + next;
+  }
+  if (!desc) desc = h2s.find(t => t.length > 25 && t.length < 260 && !/avis|distribution|photos|vid[ée]o|classement|lieu|s[ée]ances|propos|pourquoi|spectacles dans|tu pourrais/i.test(t)) || "";
+  if (!desc) { const og = meta(html, "og:description").replace(/\s*Tarifs, infos et réservation en ligne\.?$/i, ""); if (!/R[ée]serve avec Billet/i.test(og)) desc = og; }   // pas la phrase publicitaire
+  info.description = desc;
+  const et = html.match(/class="event-title[^"]*"[^>]*>([^<]+)</);
+  if (et && decode(et[1])) info.title = decode(et[1]).split(/\s+\|\s+/)[0];   // « Titre | dans le cadre de… »
   const v = html.match(/href="#event-venue"[^>]*>([^<]+)</);
   info.venue = v ? decode(v[1]) : "";
-  const d = html.replace(/<[^>]+>/g, " ").match(/(\d\s*h\s*\d{0,2}\s*min|\d\s*h\s*\d{2}|\d{2,3}\s*min)\b/);
-  info.duration = d ? d[1].replace(/\s+/g, " ") : "";
+  const ad = html.match(/class="event-venue-address"[^>]*>([^<]+)</);
+  info.address = ad ? decode(ad[1]) : "";
+  // durée et âge : seulement les champs prévus pour cela (un « 19h30 » pris au hasard dans la page est un horaire)
+  const du = html.match(/class="event-rating-duration"[^>]*>([^<]+)</);
+  info.duration = du ? decode(du[1]) : "";
+  const ag = html.match(/class="event-description-age"[^>]*>([^<]+)</);
+  info.age = ag ? decode(ag[1]).replace(/^pour\s+/i, "").replace(/^./, c => c.toUpperCase()) : "";
   info.video = extractVideo(html);
   const arts = [], ra = /href="[^"]*\/artiste\/[^"]+"[^>]*>([^<]{2,40})</g;
   while ((m = ra.exec(html))) { const a = decode(m[1]); if (arts.indexOf(a) < 0 && !/tous les artistes|alexis michalik|alil vardar|moli[èe]re/i.test(a)) arts.push(a); }
   info.artists = arts.slice(0, 10);
+  // Distribution détaillée de la fiche : artistes, auteurs et metteurs en scène y sont séparés
+  const roles = {}, ri = /class="event-artists-list-title"[^>]*>([^<]+)<\/span>\s*<div class="event-artists-list-content">([\s\S]*?)<\/div>/g;
+  while ((m = ri.exec(html))) {
+    const label = norm(m[1]), names = [], rn = />([^<]{2,60})<\/a>/g;
+    let x;
+    while ((x = rn.exec(m[2]))) { const a = decode(x[1]); if (a && names.indexOf(a) < 0) names.push(a); }
+    const key = /^ARTISTE/.test(label) ? "artists" : /^AUTEUR/.test(label) ? "authors" : /^METTEUR/.test(label) ? "directors" : "";
+    if (key && names.length) roles[key] = (roles[key] || []).concat(names);
+  }
+  if (roles.artists || roles.authors || roles.directors) {
+    info.artists = (roles.artists || []).slice(0, 12);
+    info.authors = (roles.authors || []).slice(0, 6);
+    info.director = (roles.directors || []).slice(0, 4).join(", ");
+  }
   info.tags = extractTags(html, info.venue, info.title);
   const pl = html.match(/href="((?:https:\/\/www\.billetreduc\.com)?\/spectacle\/[a-z0-9-]+-\d{4,7})"[^>]*>\s*Paris\s*</);
   info.parisUrl = pl ? (pl[1].indexOf("http") === 0 ? pl[1] : BR + pl[1]) : "";
-  info.paris = /\b75\d{3}\s+Paris\b/i.test(html);
+  info.paris = /\b75\d{3}\s+Paris\b/i.test(info.address || html);
   return info;
 }
 function fetchOpts(url) {
   return { url: url, muteHttpExceptions: true, followRedirects: true, validateHttpsCertificates: false, headers: { "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9" } };
 }
-function brBatch(names, venues, nocache, budgetMs) {
+function brBatch(names, venues, nocache, budgetMs, hints) {
   const T0 = Date.now(); DEADLINE = T0 + (budgetMs || 75000);
   healInflight();
   const timeLeft = () => DEADLINE - Date.now();
-  venues = venues || [];
+  venues = venues || []; hints = hints || [];
   const cache = CacheService.getScriptCache();
   const list = new Array(names.length).fill(null), todo = [];
   names.forEach((n, i) => {
     if (!n) return;
-    const key = "br5:" + norm(n) + "|" + norm(venues[i] || "");
+    const key = ("br6:" + norm(n) + "|" + norm(venues[i] || "") + "|" + norm(hints[i] || "")).slice(0, 240);
     const c = nocache ? null : cache.get(key);
-    if (c != null) list[i] = JSON.parse(c); else todo.push({ i: i, n: n, v: venues[i] || "", key: key });
+    if (c != null) list[i] = JSON.parse(c); else todo.push({ i: i, n: n, v: venues[i] || "", h: hints[i] || "", key: key });
   });
   if (todo.length) {
     // 1. Recherche : toutes les sources en parallèle
     const reqs = [], owners = [];
-    todo.forEach((t, k) => searchUrls(t.n).forEach(u => { reqs.push(fetchOpts(u)); owners.push(k); }));
+    todo.forEach((t, k) => searchUrls(t.n, t.h).forEach(u => { reqs.push(fetchOpts(u)); owners.push(k); }));
     log("Recherche BilletRéduc pour " + todo.length + " spectacle(s)…");
     const resps = fetchTiered(reqs);
     const cands = todo.map(() => []);
     resps.forEach((r, j) => { if (r.getResponseCode() === 200) cands[owners[j]] = cands[owners[j]].concat(candidates(r.getContentText())); });
-    // 2. Les 3 fiches les plus proches du titre, lues en parallèle
+    // 2. Les fiches les plus proches du titre, lues en parallèle (davantage quand la salle est connue :
+    //    un même spectacle a une fiche par salle, il faut trouver celle de la bonne salle)
     const evReqs = [], evOwn = [];
     todo.forEach((t, k) => {
-      const ranked = rank(t.n, cands[k]).slice(0, 3);
+      const ranked = rank(t.n, cands[k], t.h).slice(0, t.v ? 8 : 4);
       t.ranked = ranked;
       ranked.forEach(c => { evReqs.push(fetchOpts(c.url)); evOwn.push([k, c]); });
     });
@@ -905,10 +978,14 @@ function brBatch(names, venues, nocache, budgetMs) {
     todo.forEach(t => {
       let best = null, bestScore = -1;
       (t.ranked || []).forEach(c => {
+        // fiche titrée sans le nom de l'onglet (« Voir le jour » pour l'onglet « VICTOR PABLO ») :
+        // retenue seulement si elle cite bien ce nom (titre ou artistes)
+        if (c.weak && !(c.info && matchScore(t.n, [c.info.title || "", (c.info.artists || []).join(" "), (c.info.authors || []).join(" "), c.info.director || ""].join(" ")) >= 1)) return;
         // toutes les fiches qui contiennent le titre sont quasi à égalité ; la salle et Paris départagent
         let sc = c.score >= 1 ? 1 + (c.score - 1) * 0.2 : c.score;
+        c.sameVenue = !!(t.v && c.info && c.info.venue && sameVenue(t.v, c.info.venue));
         if (c.info) {
-          if (t.v && c.info.venue && matchScore(t.v, c.info.venue) >= 1) sc += 1;
+          if (c.sameVenue) sc += 1;
           if (c.info.paris) sc += 0.3;
         }
         sc += (+c.id) / 1e9;
@@ -923,10 +1000,19 @@ function brBatch(names, venues, nocache, budgetMs) {
           if (r.getResponseCode() === 200 && m) best = { id: m[1], url: best.info.parisUrl, alt: "", info: parseEvent(r.getContentText()) };
         } catch (e) {}
       }
-      if (best) {
+      if (best && t.v && !best.sameVenue) {
+        // La salle du fichier fait foi. Aucune fiche pour cette salle (ou fiche illisible) : c'est le même spectacle
+        // ailleurs. On garde ce qui décrit le spectacle (accroche, durée, artistes, genre, vidéo), jamais ce qui
+        // dépend de la salle (affiche, lien de réservation, nom et adresse de la salle).
+        const bi = best.info || {};
+        list[t.i] = { source: "web", sourceName: "", url: "", poster: "", title: bi.title || best.alt || "", description: bi.description || "",
+          duration: bi.duration || "", age: bi.age || "", artists: bi.artists || [], authors: bi.authors || [], director: bi.director || "",
+          tags: bi.tags || [], video: bi.video || "", otherVenue: bi.venue || "", venueMismatch: true };
+      } else if (best) {
         const info = { id: best.id, url: best.url, poster: BR + "/static/event/" + best.id + ".jpeg", title: best.alt || "" };
         if (best.info) Object.keys(best.info).forEach(k => { const v = best.info[k]; if (v && (typeof v !== "object" || v.length)) info[k] = v; });
         if (best.info && best.info.poster) { info.ogImage = best.info.poster; info.poster = best.info.poster; }
+        if (best.sameVenue) info.venueChecked = true;
         list[t.i] = info;
       }
     });
@@ -971,7 +1057,10 @@ function brBatch(names, venues, nocache, budgetMs) {
       });
     }
     // 7. Pas de vidéo sur les fiches : bande-annonce cherchée sur YouTube
-    const noVideo = todo.filter(t => !list[t.i] || !list[t.i].video);
+    // Seulement si le spectacle est identifié sans ambiguïté : sa fiche a été trouvée, ou le fichier donne un titre
+    // plus complet que le nom de l'onglet. Sinon un simple titre (« Le Livre de l'intranquillité ») ramène la vidéo d'un homonyme.
+    const noVideo = todo.filter(t => (!list[t.i] || !list[t.i].video) && ((list[t.i] && list[t.i].id) || toks(t.h).some(x => toks(t.n).indexOf(x) < 0)));
+    noVideo.forEach(t => { t.sure = !!(list[t.i] && list[t.i].id); });
     if (noVideo.length && timeLeft() > 10000) {
       log("Recherche de vidéos pour " + noVideo.length + " spectacle(s)…");
       const vids = videoSearch(noVideo);
@@ -998,7 +1087,9 @@ const SOURCES = [
   { name: "JDS",             re: /(^|\.)jds\.fr$/, prio: 1 }
 ];
 const BLOCKED = /(bing|duckduckgo|mojeek|yahoo|brave|google|gstatic|microsoft|facebook|instagram|twitter|x|youtube|tiktok|wikipedia|wikimedia|linkedin|pinterest|songkick|bandsintown|passetonbillet|scalingo|viagogo|stubhub|eventworld|similarweb|amazon|apple)\./;
-const GENERIC_VENUE = ["THEATRE", "SALLE", "ESPACE", "PARIS", "CENTRE", "CULTUREL", "SCENE", "GRAND", "PETIT", "PALAIS", "COMEDIE", "STUDIO", "MAISON", "ARTS"];
+const GENERIC_VENUE = ["THEATRE", "SALLE", "ESPACE", "PARIS", "CENTRE", "CULTUREL", "SCENE", "GRAND", "PETIT", "PALAIS", "COMEDIE", "STUDIO", "MAISON", "ARTS", "CAFE", "COMEDY", "CLUB"];
+// Vignettes de vidéos : ce ne sont pas des affiches
+const NOT_POSTER = /(^|\.)(ytimg\.com|youtube\.com|dmcdn\.net|dailymotion\.com|vimeocdn\.com)$/;
 function hostOf(u) { const m = String(u).match(/^https?:\/\/([^\/?#:]+)/i); return m ? m[1].toLowerCase().replace(/^www\./, "") : ""; }
 function absUrl(img, base) {
   if (!img) return "";
@@ -1068,12 +1159,17 @@ function posterSearch(items) {
   const found = items.map(() => []);
   function consider(k, url, html, prio, name) {
     const img = meta(html, "og:image") || meta(html, "twitter:image");
-    if (!img || /logo|default|placeholder|favicon|avatar|blank|sprite/i.test(img)) return;
+    if (!img || /logo|default|placeholder|favicon|avatar|blank|sprite/i.test(img) || NOT_POSTER.test(hostOf(absUrl(img, url)))) return;
     const rawTitle = meta(html, "og:title") || decode((html.match(/<title[^>]*>([^<]+)/i) || [])[1] || "");
     const sc = Math.max(matchScore(items[k].n, rawTitle), matchScore(items[k].n, meta(html, "og:description")) * 0.8);
     if (sc <= 0) return;                                   // la page ne parle pas de ce spectacle
     let bonus = 0;
-    if (items[k].v && matchScore(items[k].v, html.slice(0, 200000).replace(/<[^>]+>/g, " ")) >= 1) bonus = 0.5;
+    if (items[k].v) {
+      // salle connue : hors du site de la salle, la page doit la citer (sinon c'est le spectacle dans une autre salle)
+      const vt = venueToks(items[k].v), text = " " + norm(html.slice(0, 300000).replace(/<[^>]+>/g, " ")) + " ";
+      if (vt.length && vt.every(x => text.indexOf(" " + x + " ") >= 0)) bonus = 0.5;
+      else if (vt.length && name !== "Site de la salle") return;
+    }
     found[k].push({ url: url, poster: absUrl(img, url), title: rawTitle.split(/\s+[|–-]\s+/)[0].trim(),
       description: meta(html, "og:description"), sourceName: name, score: prio + sc + bonus, video: extractVideo(html) });
   }
@@ -1088,14 +1184,24 @@ function posterSearch(items) {
   return best;
 }
 
-function rank(name, cands) {
-  const seen = {}, out = [];
+function rank(name, cands, hint) {
+  const seen = {}, out = [], alts = {};
+  cands.forEach(c => { if (c.alt) alts[c.id] = c.alt; });   // le titre exact n'est connu que de certaines sources
   cands.forEach(c => {
     if (seen[c.id]) return;
-    const sc = Math.max(matchScore(name, c.slug.replace(/-/g, " ")), c.alt ? matchScore(name, c.alt) : 0);
+    const alt = c.alt || alts[c.id] || "", slug = c.slug.replace(/-/g, " ");
+    let sc = Math.max(matchScore(name, slug), alt ? matchScore(name, alt) : 0), weak = false;
+    if (sc <= 0) {
+      // La fiche ne reprend pas tout le nom de l'onglet (« Voir le jour » pour « VICTOR PABLO », « A4 comme la feuille »
+      // pour « A4 PHILIPPE LAFEUILLE ») : simple piste si elle partage un mot avec l'onglet ou le titre du fichier.
+      // Elle ne sera retenue que si la fiche, une fois lue, cite tout le nom de l'onglet (titre ou artistes).
+      const C = toks(alt || slug), W = toks(name).concat(toks(hint || ""));
+      const shared = C.filter(x => x.length > 1 && (W.indexOf(x) >= 0 || W.some(y => near(x, y)))).length;
+      if (shared) { sc = 0.3 + 0.3 * shared / C.length; weak = true; }
+    }
     if (sc <= 0) return;
     seen[c.id] = 1;
-    out.push(Object.assign({}, c, { score: sc }));
+    out.push(Object.assign({}, c, { alt: alt, score: sc, weak: weak }));
   });
   return out.sort((a, b) => (b.score - a.score) || (+b.id - +a.id));
 }

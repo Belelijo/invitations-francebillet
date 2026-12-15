@@ -21,6 +21,23 @@
    Un tag qui correspond à une autre catégorie y ajoute aussi le spectacle
    (ex. tags ["Famille"] → visible aussi dans « Jeune public »).
 ------------------------------------------------------------------- */
+/* ------------------------------------------------------------------
+   Salles
+   La salle affichée est toujours celle écrite dans le fichier (dernière
+   partie du titre de l’onglet : « Inscriptions - SPECTACLE - Salle »).
+   Cette table ne sert qu’à soigner son nom et à donner son adresse.
+   Clé = nom tel qu’il est écrit dans le fichier (casse, accents et
+   articles ignorés) ; « aliases » pour d’autres écritures.
+     venue    : nom affiché
+     address  : adresse
+     listedAs : nom sous lequel les billetteries rangent cette salle,
+                quand c’est une salle à l’intérieur d’un théâtre
+   Les salles des fiches du catalogue ci-dessous sont reconnues d’office.
+------------------------------------------------------------------- */
+window.VENUES = {
+  "Petit Gymnase": { venue: "Petit Gymnase", address: "38 boulevard de Bonne-Nouvelle, 75010 Paris", listedAs: "Théâtre du Gymnase Marie-Bell" }
+};
+
 window.CATALOG = {
   "LE CID PETE UN CABLE": {
     title: "Le Cid pète un câble",
@@ -101,7 +118,7 @@ window.CATALOG = {
     tags: ["One man show", "Stand up"],
     artists: ["Mehdi Bousaidan"],
     venue: "L’Européen",
-    address: "3-5 rue Biot, 75017 Paris",
+    address: "5 rue Biot, 75017 Paris",
     duration: "1 h 20",
     age: "Dès 12 ans",
     description: "Né en Algérie, grandi au Québec et installé à Paris, Mehdi Bousaidan décortique les chocs culturels et les absurdités du quotidien, entre autodérision et observations mordantes."
@@ -323,7 +340,8 @@ window.CATALOG = {
     duration: "2 h 10 avec entracte",
     poster: "https://www.franceconcert.fr/wp-content/uploads/2025/09/vente_site_CASSE26-2.jpg",
     video: "fgX0xaPq9EY",
-    byVenue: [{"venue": "Scène Parisienne", "title": "Casse-Noisette (jeune public)", "category": "Jeune public", "tags": ["Spectacle musical", "Danse", "Famille"], "description": "Le conte de Noël adapté pour les tout-petits, entre ballet et théâtre, avec danseurs, comédiens et un peu de magie.", "age": "Dès 2 ans", "poster": "https://www.billetreduc.com/static/event/404318.jpeg", "billetreduc": "https://www.billetreduc.com/spectacle/casse-noisette-404318"}]
+    byVenue: [{"venue": "Théâtre Libre", "address": "4 boulevard de Strasbourg, 75010 Paris", "title": "Casse-Noisette (Blanca Li)", "category": "Danse & ballet", "tags": ["Hip-hop", "Danse", "Famille"], "description": "Blanca Li offre une version hip-hop et moderne de Casse-Noisette, conte merveilleux dont la musique est inoubliable.", "artists": ["Daniel Barros del Rio", "Laura Coduti", "Nelson Ewande", "Daniel Elihu Vazquez Espinosa", "Lidia Rioboo Ballester", "Angel Munoz Villa", "Tianée Achille", "Kevin Staincq"], "director": "Blanca Li et Margalida Riera Roig", "duration": "1 h 10", "age": "Dès 5 ans", "poster": "https://www.billetreduc.com/static/event/400701.jpeg", "billetreduc": "https://www.billetreduc.com/spectacle/casse-noisette-400701", "video": "Bsc2-_AEefg"},
+              {"venue": "Scène Parisienne", "title": "Casse-Noisette (jeune public)", "category": "Jeune public", "tags": ["Spectacle musical", "Danse", "Famille"], "description": "Le conte de Noël adapté pour les tout-petits, entre ballet et théâtre, avec danseurs, comédiens et un peu de magie.", "age": "Dès 2 ans", "poster": "https://www.billetreduc.com/static/event/404318.jpeg", "billetreduc": "https://www.billetreduc.com/spectacle/casse-noisette-404318"}]
   },
 
   "LOOMIE": {
@@ -344,11 +362,12 @@ window.CATALOG = {
     category: "Danse & ballet",
     tags: ["Humour", "Famille"],
     venue: "Bobino",
+    address: "20 rue de la Gaîté, 75014 Paris",
     director: "Philippe Lafeuille",
     age: "Dès 6 ans",
     description: "Après Tutu et Car/Men, la nouvelle folie chorégraphique des Chicos Mambo : quatre danseurs (hip-hop, contemporain, acrobate, comédien) sur les Quatre Saisons de Vivaldi, entre danse, cirque, humour et poésie.",
-    poster: "https://www.billetreduc.com/static/event/349387.jpeg",
-    billetreduc: "https://www.billetreduc.com/spectacle/a4-comme-la-feuille-349387"
+    poster: "https://www.billetreduc.com/static/event/401223.jpeg",
+    billetreduc: "https://www.billetreduc.com/spectacle/a4-comme-la-feuille-401223"
   },
 
   "GIORDA - HYPNOSE": {
@@ -493,7 +512,7 @@ window.CATALOG = {
     tags: ["Imitation", "Spectacle musical"],
     artists: ["Erick Baert"],
     venue: "L’Européen",
-    address: "3-5 rue Biot, 75017 Paris",
+    address: "5 rue Biot, 75017 Paris",
     description: "Accompagné de musiciens live, Erick Baert reproduit plus de cent voix, de Johnny Hallyday à Céline Dion en passant par Pavarotti et Mika : un feu d’artifice vocal plein d’humour.",
     poster: "https://www.billetreduc.com/static/event/290783.jpeg",
     billetreduc: "https://www.billetreduc.com/spectacle/erick-baert-dans-the-voice-performer-290783"
@@ -730,6 +749,23 @@ window.CATALOG = {
     description: "Dix-huit chansons originales, drôles, poétiques et délicieusement décalées, portées par Sylvain Gary et son complice François Martin au piano, entre jazz, blues et pop.",
     poster: "https://www.billetreduc.com/static/event/412437.jpeg",
     billetreduc: "https://www.billetreduc.com/spectacle/il-ne-pleut-plus-en-bretagne-sylvain-gary-francois-martin-412437"
+  },
+
+  "LE LIVRE DE L'INTRANQUILITE": {
+    aliases: ["LE LIVRE DE L'INTRANQUILLITE"],
+    title: "Le Livre de l’intranquillité",
+    category: "Théâtre",
+    tags: ["Drame", "Adapté d’un livre"],
+    artists: ["François Marthouret"],
+    authors: ["Fernando Pessoa"],
+    director: "Anne Kessler",
+    venue: "Studio Raspail",
+    address: "216 boulevard Raspail, 75014 Paris",
+    duration: "1 h 20",
+    age: "Tout public",
+    description: "À la fois chronique du quotidien et méditation philosophique, le journal intime que Fernando Pessoa attribue à Bernardo Soares, modeste employé de bureau à Lisbonne. François Marthouret en restitue les réflexions et les états d’âme, où se côtoient sans cesse lucidité et désespoir.",
+    poster: "https://www.billetreduc.com/static/event/414802.jpeg",
+    billetreduc: "https://www.billetreduc.com/spectacle/le-livre-de-lintranquilite-414802"
   },
 
   "INFERNO LA DERNIERE NUIT DU DISCO": {

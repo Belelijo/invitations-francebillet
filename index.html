@@ -1177,23 +1177,84 @@ function parseDateCell(txt){
   if(!(d>=1&&d<=31&&mo>=1&&mo<=12)) return null;
   const now = new Date();
   if(y!=null && y<100) y += 2000;
-  if(y==null) y = now.getFullYear();        // sans année : année en cours
+  const noYear = y==null;
+  if(noYear) y = now.getFullYear();         // sans année : année en cours (ajustée autour du Nouvel An, voir fixYears)
   const hasTime = h!=null;
-  return { date: new Date(y, mo-1, d, hasTime?+h:0, hasTime&&mi?+mi:0), hasTime };
+  return { date: new Date(y, mo-1, d, hasTime?+h:0, hasTime&&mi?+mi:0), hasTime, noYear };
+}
+/* Dates écrites sans année, autour du Nouvel An : « 11/01 » lu en décembre est en janvier prochain, et
+   « 14/12 » lu en janvier date de décembre dernier. L'année est décalée quand la date tombe ainsi à moins
+   de 65 jours d'aujourd'hui, ou à moins de six mois si l'onglet a d'autres dates proches d'aujourd'hui. */
+function fixYears(dates){
+  const today = +startOfDay(new Date());
+  const anchored = dates.some(d => d.noYear && Math.abs(d.date - today) <= 60*DAY);
+  dates.forEach(d=>{
+    if(!d.noYear) return;
+    const gap = d.date - today, far = Math.abs(gap);
+    if(far > 300*DAY || (anchored && far > 183*DAY)){
+      const t = d.date; d.date = new Date(t.getFullYear() + (gap < 0 ? 1 : -1), t.getMonth(), t.getDate(), t.getHours(), t.getMinutes());
+    }
+  });
+}
+
+/* Salles : deux noms désignent la même salle quand les mots significatifs du plus court sont tous dans l'autre
+   (« Européen » = « L’Européen », « Scène Montparnasse (ex Grand Point Virgule) » = « La Scène Montparnasse »).
+   Un nom fait seulement de mots passe-partout (« Comédie de Paris ») doit correspondre mot pour mot. */
+const VENUE_STOP = new Set(["LE","LA","LES","L","DE","DU","DES","D","EX","THEATRE","PARIS","SALLE","A","AU","ET"]);
+const VENUE_GENERIC = new Set(["THEATRE","SALLE","ESPACE","PARIS","CENTRE","CULTUREL","SCENE","GRAND","PETIT","PALAIS","COMEDIE","STUDIO","MAISON","ARTS","CAFE","COMEDY","CLUB"]);
+const venueToks = s => norm(s).split(" ").filter(x => x && !VENUE_STOP.has(x));
+const venueKey = s => venueToks(s).sort().join(" ") || norm(s);
+function sameVenue(a, b){
+  const bare = s => norm(s).replace(/^(LE|LA|LES|L) /, "");
+  if(bare(a) && bare(a) === bare(b)) return true;
+  const A = venueToks(a), B = venueToks(b);
+  if(!A.length || !B.length) return false;
+  const s = A.length <= B.length ? A : B, l = s === A ? B : A;
+  if(!s.every(x => l.includes(x) || l.some(y => near(x, y)))) return false;
+  return s.length === l.length || s.some(x => !VENUE_GENERIC.has(x));
+}
+// Salles déjà vérifiées dans le catalogue : orthographe soignée et adresse, retrouvées d'après le nom écrit dans le fichier
+const VENUE_INDEX = (()=>{
+  const m = new Map(), add = x => { if(!x || !x.venue) return; const k = venueKey(x.venue), o = m.get(k); if(!o || (!o.address && x.address)) m.set(k, { venue: x.venue, address: x.address || "" }); };
+  // table des salles (catalog.js) : nom écrit dans le fichier → nom soigné, adresse, et nom utilisé par les billetteries
+  for(const [k, c] of Object.entries(window.VENUES || {})) [k, ...(c.aliases || [])].forEach(n => m.set(venueKey(n), { venue: c.venue || k, address: c.address || "", listedAs: c.listedAs || "" }));
+  for(const c of Object.values(window.CATALOG || {})){ add(c); (c.byVenue || []).forEach(add); }
+  return m;
+})();
+const venueMatches = (show, v) => !!(show.venue && v && (sameVenue(show.venue, v) || (show.venueAlt && sameVenue(show.venueAlt, v))));
+const prettyVenue = v => { v = String(v||"").replace(/\s+/g," ").trim().replace(/'/g,"’"); return v ? v[0].toUpperCase() + v.slice(1) : ""; };
+
+/* Titre d'un onglet : « Inscriptions - SPECTACLE - Salle » en A1 (parfois une ou deux lignes plus bas).
+   La salle est la dernière partie, après un tiret détaché ; le reste est le titre complet du spectacle. */
+const HEADER_PREFIX = /^\s*(?:inscriptions?|invitations?)\s*[-–—:]*\s*/i;
+const VENUE_WORD = /\b(THEATRE|COMEDIE|SALLE|STUDIO|CAFE|PALAIS|ESPACE|SCENE|CIRQUE|CASINO|ZENITH|ARENA|OLYMPIA|CABARET|AUDITORIUM|CENTRE|MAISON|CLUB|PENICHE|CHAPITEAU|EGLISE|OPERA)\b/;
+function parseHeader(rows, tabName){
+  let raw = "";
+  for(let r=0; r<5 && !raw; r++){
+    const v = cell(rows,r,0);
+    if(v.length < 6 || parseDateCell(v)) continue;
+    if(HEADER_PREFIX.test(v)){ if(v.replace(HEADER_PREFIX,"").trim().length > 2) raw = v; }  // forme habituelle
+    else if(r === 0 && !/fnac|merci|\bplaces?\b|^nom\b/i.test(v)) raw = v;                     // ancien modèle : « SPECTACLE - Salle »
+  }
+  const text = raw.replace(HEADER_PREFIX,"").replace(/\s+/g," ").trim();
+  if(!text) return { headerTitle:"", venue:"" };
+  const parts = text.split(/\s+[-–—]+\s*|[-–—]+\s+/).map(s=>s.trim()).filter(Boolean);
+  let venue = parts.length > 1 ? parts[parts.length-1] : "";
+  if(venue){
+    const known = VENUE_INDEX.has(venueKey(venue)) || VENUE_WORD.test(norm(venue));
+    const inTab = new Set(norm(tabName).split(" ")), vt = norm(venue).split(" ").filter(Boolean);
+    // pas une salle : trop long, déjà dans le nom de l'onglet, ou tout en capitales comme un titre (« … - LE MUSICAL »)
+    if(venue.length > 60 || vt.every(x=>inTab.has(x)) || (!known && venue === venue.toUpperCase() && /[A-Z]/.test(venue))) venue = "";
+  }
+  return { headerTitle: (venue ? parts.slice(0,-1) : parts).join(" - "), venue };
 }
 
 function parseSheet(tab){
   const rows = tab.rows;
-  const header = cell(rows,0,0);
   const title = tab.name;          // le titre du spectacle = le nom de l’onglet
-  let venue = "";
-  const generic = /inscription|invitation|fnac|merci|places?\b/i;
-  if(header && !generic.test(header)){
-    const i = header.lastIndexOf(" - ");
-    if(i>0) venue = header.slice(i+3).trim();
-  }
-  const capMatch = cell(rows,1,0).match(/(\d+)\s*places?/i);
-  const capacity = capMatch ? +capMatch[1] : null;
+  const { headerTitle, venue } = parseHeader(rows, tab.name);
+  let capacity = null;
+  for(let r=0; r<4 && capacity==null; r++){ const m = cell(rows,r,0).match(/^\s*(\d+)\s*places?/i); if(m) capacity = +m[1]; }
   const dates = [];
   const maxR = Math.min(rows.length, 220);
   for(let r=0;r<maxR;r++){
@@ -1235,14 +1296,14 @@ function parseSheet(tab){
       if(remaining==null) remaining = /complet/i.test(statusText) ? 0 : null;
 
       dates.push({
-        raw: v, date: pd.date, hasTime: pd.hasTime, remaining: remaining==null?0:remaining, unknownSeats: remaining==null,
+        raw: v, date: pd.date, hasTime: pd.hasTime, noYear: pd.noYear, remaining: remaining==null?0:remaining, unknownSeats: remaining==null,
         booked, names,
         cell: firstEmpty>=0 ? `${colName(c)}${firstEmpty+1}` : null,
         headerCell: `${colName(c)}${r+1}`
       });
     }
   }
-  const headerTitle = header && !generic.test(header) ? header.split(" - ")[0].trim() : "";
+  fixYears(dates);
   return { id: tab.name, tabName: tab.name, gid: tab.gid, index: tab.index, title, venue, headerTitle, capacity, dates };
 }
 
@@ -1359,15 +1420,28 @@ function enrich(show){
   // Plusieurs productions sous le même nom : la salle du fichier (A1) choisit la bonne fiche
   if(cat && Array.isArray(cat.byVenue)){
     const where = norm((show.venue||"")+" "+(show.headerTitle||""));
-    const v = cat.byVenue.find(x=>x.venue && where.includes(norm(x.venue)));
+    const v = cat.byVenue.find(x=>x.venue && (where.includes(norm(x.venue)) || (show.venue && sameVenue(show.venue, x.venue))));
     if(v) Object.assign(e, v);
+  }
+  // La salle écrite dans le fichier fait foi. Le catalogue ne fournit que son orthographe soignée et son adresse,
+  // quand il s'agit bien de la même salle ; à défaut de salle dans le fichier, celle du catalogue est affichée.
+  let venue = e.venue || "", address = e.address || "";
+  const known = show.venue ? VENUE_INDEX.get(venueKey(show.venue)) : null;
+  show.venueAlt = known?.listedAs || "";   // salle d'un théâtre que les billetteries rangent sous le nom du théâtre
+  show.catConflict = false;
+  if(show.venue){
+    if(!(e.venue && venueMatches(show, e.venue))){
+      // fiche du catalogue rédigée pour une autre salle : son lien de réservation et son adresse ne valent plus
+      if(e.venue){ show.catConflict = true; delete e.billetreduc; delete e.address; }
+      venue = known ? known.venue : prettyVenue(show.venue);
+      address = known ? known.address : "";
+    }
   }
   show.cat = cat ? e : null;  // fiche retenue (avec la variante de salle)
   show.inCatalog = !!cat;
   show.display = {
     title: e.title || prettyTitle(cleanName(show)),
-    venue: e.venue || show.venue || "",
-    address: e.address || "",
+    venue, address,
     category: "", cats: [], tags: [], guessed: false,
     subcategory: e.subcategory || "",
     artists: e.artists || [],
@@ -1389,7 +1463,9 @@ const PROXIES = []; // aucun relais public : uniquement le script Google ou un r
 const STOP = new Set(["LE","LA","LES","DE","DU","DES","ET","UN","UNE","L","D","AU","AUX","EN","A","THE","DANS","AVEC","SPECTACLE"]);
 const toks = s => new Set(norm(s).split(" ").filter(x=>x && !STOP.has(x)));
 const slugify = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g," et ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-["brCache","brCache2","brCache3","brCache4"].forEach(k=>LS.del(k)); let brCache = LS.get("brCache5", {});
+["brCache","brCache2","brCache3","brCache4","brCache5"].forEach(k=>LS.del(k)); let brCache = LS.get("brCache6", {});
+// Clé du cache : onglet + salle + titre du fichier (si la salle change dans le fichier, la recherche est refaite)
+const brKey = s => norm(s.tabName) + "|" + norm(s.venue||"") + "|" + norm(s.headerTitle||"");
 let proxyOk = null; // dernier relais qui a fonctionné
 async function viaProxy(url){
   const list = cfg.corsProxy ? [cfg.corsProxy] : (proxyOk ? [proxyOk, ...PROXIES.filter(p=>p!==proxyOk)] : PROXIES);
@@ -1444,7 +1520,7 @@ function brCandidates(html){
 }
 async function brLookup(show){
   if(!cfg.corsProxy) return null; // sans script Google ni relais personnel, pas d’appel externe
-  const key = norm(show.tabName);
+  const key = brKey(show);
   const c = brCache[key];
   if(c && Date.now()-c.t < (c.d ? 14 : 3)*DAY) return c.d;
   let found = null;
@@ -1483,14 +1559,14 @@ async function brLookup(show){
     }
   }catch(e){ return null; } // relais indisponible : on réessaiera plus tard
   brCache[key] = { t: Date.now(), d: found };
-  LS.set("brCache5", brCache);
+  LS.set("brCache6", brCache);
   return found;
 }
 async function brViaScript(shows, nocache=false){
   const out = {};
   for(let i=0;i<shows.length;i+=4){
     const part = shows.slice(i,i+4);   // lots réduits : chaque spectacle peut interroger plusieurs sites
-    const qs = new URLSearchParams({ action:"br", names: part.map(s=>cleanName(s)).join("|"), venues: part.map(s=>(s.venue||"").replace(/\|/g," ")).join("|") });
+    const qs = new URLSearchParams({ action:"br", names: part.map(s=>cleanName(s)).join("|"), venues: part.map(s=>(s.venueAlt||s.venue||"").replace(/\|/g," ")).join("|"), titles: part.map(s=>(s.headerTitle||"").replace(/\|/g," ")).join("|") });
     if(nocache) qs.set("nocache","1");
     let j;
     try{ j = await callScript(Object.fromEntries(qs)); if(j.error) throw new Error(j.error); }
@@ -1498,10 +1574,10 @@ async function brViaScript(shows, nocache=false){
     part.forEach((s,k)=>{
       const r = j.list ? j.list[k] : (j.results ? j.results[cleanName(s)] : undefined);
       if(r === undefined) return;
-      brCache[norm(s.tabName)] = { t: Date.now(), d: r };
+      brCache[brKey(s)] = { t: Date.now(), d: r };
       out[s.tabName] = r;
     });
-    LS.set("brCache5", brCache);
+    LS.set("brCache6", brCache);
     if(shows.onPart) shows.onPart(part, out);
   }
   return out;
@@ -1536,13 +1612,28 @@ function applyBR(show, r){
   d.br = r;
   const exact = (r.title||"").split(" - ")[0].trim();
   if(!cat.title && exact && matchScore(cleanName(show), exact) >= 1 && exact.length < 90) d.title = exact; // titre exact BilletRéduc
-  if(!cat.poster && r.poster) d.poster = r.poster;
-  if(!cat.billetreduc && r.source!=="web") d.billetreduc = r.url;
+  // Fiche d'une autre salle que celle du fichier (même spectacle ailleurs) : ni son affiche, ni son lien de
+  // réservation, ni sa salle ne sont repris ; seul ce qui décrit le spectacle l'est.
+  const other = !!r.venueMismatch || !!(show.venue && r.venue && !venueMatches(show, r.venue));
+  if(r.poster && /(^|\.)(ytimg\.com|youtube\.com|dmcdn\.net|vimeocdn\.com)$/.test((String(r.poster).match(/^https?:\/\/([^\/]+)/)||[])[1]||"")) r = Object.assign({}, r, { poster: "" });  // vignette de vidéo, pas une affiche
+  // À l'inverse, une fiche de la bonne salle l'emporte sur une fiche du catalogue rédigée pour une autre salle.
+  const right = !other && venueMatches(show, r.venue) && !!r.id;   // fiche de la salle du fichier
+  const better = show.catConflict && right;
+  // Le catalogue pointe vers une autre fiche que celle de la salle du fichier (autre salle, tournée, ancienne saison) :
+  // le lien de réservation et l'affiche BilletRéduc de la bonne fiche le remplacent.
+  const catId = (String(cat.billetreduc||"").match(/(\d{4,7})(?:\/evt\.htm)?\/?$/)||[])[1];
+  const stale = right && !!catId && catId !== String(r.id);
+  if((!cat.poster || better || (stale && /billetreduc\.com\/static\/event\//.test(cat.poster))) && r.poster && !other) d.poster = r.poster;
+  if((!cat.billetreduc || stale) && r.source!=="web" && r.url && !other) d.billetreduc = r.url;
   if(!cat.description && r.description) d.description = r.description;
   if(!cat.video && r.video) d.video = r.video;
-  if(!cat.venue && !d.venue && r.venue) d.venue = r.venue;
+  if(!d.venue && r.venue && !other) d.venue = r.venue;
+  if(!d.address && r.address && r.venue && d.venue && !other && (sameVenue(d.venue, r.venue) || venueMatches(show, r.venue))) d.address = r.address;
+  if(!cat.age && !d.age && r.age) d.age = r.age;
   if(!cat.duration && r.duration) d.duration = r.duration;
   if(!cat.artists && r.artists?.length) d.artists = r.artists;
+  if(!cat.authors && r.authors?.length) d.authors = r.authors;
+  if(!cat.director && r.director) d.director = r.director;
   classify(show);
   buildHaystack(show);
 }
@@ -2024,12 +2115,12 @@ function renderUpdated(){
 let enrichRun = 0;
 async function runEnrich(){
   const run = ++enrichRun;
-  const todo = state.shows.filter(s=>{ const c = s.cat || {}; return !c.poster || !c.video || !c.category || !c.description || !c.tags; })
+  const todo = state.shows.filter(s=>{ const c = s.cat || {}; return !c.poster || !c.video || !c.category || !c.description || !c.tags || s.venue; })   // salle connue : la fiche de cette salle est toujours vérifiée
     .sort((a,b)=>a.upcoming[0].date-b.upcoming[0].date);
   let dirty = false, lastRender = Date.now();
   const flush = (force)=>{ if(dirty && (force || Date.now()-lastRender>900)){ render(); renderStats(); renderFoot(); if(current && $("#panel").open) renderPanel(); lastRender=Date.now(); dirty=false; } };
   if(cfg.billetreduc && cfg.scriptUrl){
-    const need = todo.filter(s=>{ const c = brCache[norm(s.tabName)]; return !(c && Date.now()-c.t < (c.d && c.d.poster && c.d.video ? 14 : 1)*DAY); });
+    const need = todo.filter(s=>{ const c = brCache[brKey(s)]; return !(c && Date.now()-c.t < (c.d && c.d.poster && c.d.video ? 14 : 1)*DAY); });
     need.onPart = (part, out)=>{ part.forEach(s=>{ if(out[s.tabName]) { applyBR(s, out[s.tabName]); dirty = true; } }); flush(false); };
     try{ await brViaScript(need); }catch(e){ console.warn("Recherche d’affiches via le script :", e); }
     if(run !== enrichRun) return;
@@ -2050,7 +2141,7 @@ async function runEnrich(){
   flush(true);
 }
 function applyCachedEnrich(s){
-  const b = brCache[norm(s.tabName)]; if(b?.d) applyBR(s, b.d);
+  const b = brCache[brKey(s)]; if(b?.d) applyBR(s, b.d);
   const w = wikiCache[norm(s.display.title)]; if(w?.d && !s.inCatalog && (!s.display.poster || !s.display.description || s.display.guessed)) applyWiki(s, w.d);
 }
 
@@ -2164,7 +2255,7 @@ $("#saveSettings").addEventListener("click", ()=>{
   $("#settings").close();
   state.shows = []; load();
 });
-$("#resetBtn").onclick = ()=>{ LS.del("cfg"); LS.del("cache"); LS.del("wikiCache"); wikiCache={}; LS.del("brCache5"); brCache={}; cfg=getCfg(); $("#settings").close(); state.shows=[]; load(); };
+$("#resetBtn").onclick = ()=>{ LS.del("cfg"); LS.del("cache"); LS.del("wikiCache"); wikiCache={}; LS.del("brCache6"); brCache={}; cfg=getCfg(); $("#settings").close(); state.shows=[]; load(); };
 function testImage(url){ return new Promise(res=>{ const i=new Image(); i.referrerPolicy="no-referrer"; const to=setTimeout(()=>res(false),10000); i.onload=()=>{clearTimeout(to);res(i.naturalWidth>10)}; i.onerror=()=>{clearTimeout(to);res(false)}; i.src=url; }); }
 $("#diagBtn").onclick = async ()=>{
   const out = $("#diagOut"); out.style.display="block"; out.textContent = "";
@@ -2187,7 +2278,7 @@ $("#diagBtn").onclick = async ()=>{
   const show = state.shows.find(x=>norm(x.tabName)===norm(name));
   log(`Test complet sur « ${name} » (30 à 60 secondes)…`);
   let d;
-  try{ const dp = { action:"diag", name: show?cleanName(show):name, venue: show?.venue||"" }; d = await callScript(dp); }
+  try{ const dp = { action:"diag", name: show?cleanName(show):name, venue: show?.venueAlt||show?.venue||"", title: show?.headerTitle||"" }; d = await callScript(dp); }
   catch(e){ log(`✗ Le test a échoué : ${e.message}. Si le message parle de délai, le script a dépassé le temps autorisé.`); return; }
   if(d.error){ log(`✗ Erreur du script : ${d.error}`); return; }
   const r = d.result;
@@ -2203,7 +2294,7 @@ $("#diagBtn").onclick = async ()=>{
     const direct = await testImage(r.poster);
     log(direct ? "✓ L’affiche se charge dans ce navigateur." : "✗ L’affiche ne se charge pas en direct (blocage du site ou du réseau).");
     if(!direct) log((await testImage(relay(r.poster))) ? "✓ Elle se charge via le relais d’images : elle s’affichera." : "✗ Le relais d’images est aussi bloqué par ce réseau.");
-    if(show){ brCache[norm(show.tabName)] = { t: Date.now(), d: r }; LS.set("brCache5", brCache); applyBR(show, r); render(); renderStats(); }
+    if(show){ brCache[brKey(show)] = { t: Date.now(), d: r }; LS.set("brCache6", brCache); applyBR(show, r); render(); renderStats(); }
   }
   log("\nDétail des requêtes du script :\n" + d.requests.join("\n"));
 };
